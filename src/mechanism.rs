@@ -8,65 +8,20 @@
 //! however the TOML reads.
 //!
 //! A mechanism is declared by the module that implements it, through
-//! [`Mechanism::declare`], and is never built from configuration. The ones Xmip
-//! implements itself are in [`declared`]; a word a configuration writes for one
-//! is looked up among the declarations ([`named`]), and finds one or none.
+//! [`Mechanism::declare`], and is never built from configuration. The core
+//! holds the types alone and declares no mechanism (ADR-0068, amendment
+//! 2026-12-04): each module hands its declarations to the build, which
+//! collects them ([`Declared`]), and a word a configuration writes for one
+//! is looked up there ([`Mechanisms::named`]), finding one or none.
 
+use alloc::format;
 use alloc::string::String;
+use alloc::vec::Vec;
 use core::fmt;
 
-mod declared;
-pub use declared::*;
-
-/// Every mechanism Xmip itself declares.
-const DECLARED: &[fn() -> Mechanism] = &[
-    mutual_tls,
-    kerberos,
-    certificate,
-    ssh_key,
-    passkey,
-    peer_credentials,
-    oauth2,
-    oidc,
-    broker,
-    basic,
-    digest,
-    bearer,
-    api_key,
-    scram,
-    password,
-    circumstance,
-    anonymous,
-    edi_x12_interchange,
-    ip,
-    mac,
-    dns,
-    header,
-    cookie,
-    username,
-    endpoint,
-    party,
-    transport,
-    jwt,
-    saml,
-    ntlm,
-    ldap,
-    pam,
-    windows,
-    message,
-    contract,
-];
-
-/// The mechanism Xmip itself declares under `name`, where it declares one:
-/// what a configuration's word for a mechanism, such as a Party's identity's,
-/// is looked up in. Nothing is built from the word.
-#[must_use]
-pub fn named(name: &str) -> Option<Mechanism> {
-    DECLARED
-        .iter()
-        .map(|declare| declare())
-        .find(|mechanism| mechanism.name() == name)
-}
+/// Mechanisms a test stands in with, declared by no module.
+#[cfg(any(test, feature = "test-support"))]
+pub mod stand_in;
 
 /// Where an identity travels.
 ///
@@ -162,17 +117,22 @@ pub struct Mechanism {
     class: IdentityClass,
     layer: Layer,
     assurance: Assurance,
+    module: &'static str,
 }
 
 impl Mechanism {
-    /// Declared by the module that implements the mechanism.
+    /// Declared by `module`, the module that implements the mechanism —
+    /// `env!("CARGO_PKG_NAME")` where it is declared.
     ///
     /// Not reachable from TOML, which is the point. A third party adding
     /// `xmip-<provider>-authenticate-scim` states its own class, layer and
     /// assurance because it is the only code that knows them; an operator
-    /// deploying it does not get to disagree.
+    /// deploying it does not get to disagree. Its module is recorded, so a
+    /// build that links two modules declaring one name refuses to start,
+    /// naming both ([`Declared::collect`]).
     #[must_use]
     pub fn declare(
+        module: &'static str,
         name: impl Into<String>,
         class: IdentityClass,
         layer: Layer,
@@ -183,14 +143,22 @@ impl Mechanism {
             class,
             layer,
             assurance,
+            module,
         }
     }
 
-    /// The last segment of the repository that implements it —
-    /// `xmip-core-authenticate-<name>`, or `xmip-core-identify-<name>`.
+    /// The word a configuration writes for it: the last segment of the
+    /// repository that implements it, `xmip-core-authenticate-<name>` or
+    /// `xmip-core-identify-<name>`, where one module implements it.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The module that declared it.
+    #[must_use]
+    pub const fn module(&self) -> &'static str {
+        self.module
     }
 
     #[must_use]
@@ -215,19 +183,142 @@ impl Mechanism {
     }
 }
 
+/// The mechanisms a build declares: each module implementing one hands its
+/// declaration in, and the build's composition root collects them
+/// (ADR-0068, amendment 2026-12-04). A word a configuration writes for a
+/// mechanism is looked up here, and a mechanism an extender's module
+/// declares is found the same way as one of Xmip's own.
+pub trait Mechanisms: Send + Sync {
+    /// The mechanism declared under `name`, where one is: nothing is built
+    /// from the word.
+    fn named(&self, name: &str) -> Option<Mechanism>;
+
+    /// Every mechanism declared, each once.
+    fn declared(&self) -> Vec<Mechanism>;
+}
+
+/// The declarations a build collected, each name once: what its
+/// composition root builds from the modules it links and hands in as the
+/// build's [`Mechanisms`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Declared(Vec<Mechanism>);
+
+impl Declared {
+    /// `mechanisms`, as they were handed in; one handed in more than once,
+    /// as a module's checking and presenting sides each hand theirs, is
+    /// kept once.
+    ///
+    /// # Errors
+    ///
+    /// In words naming both modules, where two declare the same name, or
+    /// one declares it twice with other facts: silence would let one
+    /// module's mechanism stand for another's.
+    pub fn collect(mechanisms: impl IntoIterator<Item = Mechanism>) -> Result<Self, String> {
+        let mut declared: Vec<Mechanism> = Vec::new();
+        for mechanism in mechanisms {
+            match declared.iter().find(|seen| seen.name() == mechanism.name()) {
+                None => declared.push(mechanism),
+                Some(seen) if *seen == mechanism => {}
+                Some(seen) if seen.module() == mechanism.module() => {
+                    return Err(format!(
+                        "the mechanism '{}' is declared twice by {}, each time otherwise",
+                        mechanism.name(),
+                        mechanism.module()
+                    ));
+                }
+                Some(seen) => {
+                    return Err(format!(
+                        "the mechanism '{}' is declared by both {} and {}; a build links \
+                         one module declaring a name",
+                        mechanism.name(),
+                        seen.module(),
+                        mechanism.module()
+                    ));
+                }
+            }
+        }
+        Ok(Self(declared))
+    }
+}
+
+impl Mechanisms for Declared {
+    fn named(&self, name: &str) -> Option<Mechanism> {
+        self.0.named(name)
+    }
+
+    fn declared(&self) -> Vec<Mechanism> {
+        self.0.clone()
+    }
+}
+
+/// The mechanisms as listed, a word finding the first declared under it:
+/// what a program hands in whose list is checked elsewhere, as a node's is
+/// as it starts, or a test's of one mechanism.
+impl Mechanisms for Vec<Mechanism> {
+    fn named(&self, name: &str) -> Option<Mechanism> {
+        self.iter()
+            .find(|mechanism| mechanism.name() == name)
+            .cloned()
+    }
+
+    fn declared(&self) -> Vec<Mechanism> {
+        self.clone()
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{DECLARED, named, ssh_key};
+    use super::*;
+
+    fn declared(module: &'static str, name: &str) -> Mechanism {
+        Mechanism::declare(
+            module,
+            name,
+            IdentityClass::SharedSecret,
+            Layer::Transport,
+            Assurance::Authenticates,
+        )
+    }
 
     #[test]
     fn a_word_finds_the_declaration_under_it_and_a_stranger_none() {
-        assert_eq!(named(ssh_key().name()), Some(ssh_key()));
-        assert_eq!(named("not-declared"), None);
+        let key = declared("xmip-core-authenticate-ssh-key", "ssh-key");
+        let built = Declared::collect([key.clone(), declared("xmip-partner-x-scim", "scim")])
+            .expect("collected");
+        assert_eq!(built.named("ssh-key"), Some(key.clone()));
+        assert_eq!(
+            built.named("scim").map(|found| found.module()),
+            Some("xmip-partner-x-scim")
+        );
+        assert_eq!(built.named("not-declared"), None);
+        let again = Declared::collect([key.clone(), key]).expect("handed in twice");
+        assert_eq!(again.declared().len(), 1);
+    }
 
-        let mut names: alloc::vec::Vec<_> = DECLARED.iter().map(|declare| declare()).collect();
-        let all = names.len();
-        names.sort_by(|one, other| one.name().cmp(other.name()));
-        names.dedup_by(|one, other| one.name() == other.name());
-        assert_eq!(names.len(), all, "a name is declared once");
+    #[test]
+    fn a_name_two_modules_declare_is_refused_naming_both() {
+        let clash = Declared::collect([
+            declared("xmip-core-authenticate-bearer", "bearer"),
+            declared("xmip-partner-x-bearer", "bearer"),
+        ])
+        .expect_err("a clash");
+        assert_eq!(
+            clash,
+            "the mechanism 'bearer' is declared by both xmip-core-authenticate-bearer and \
+             xmip-partner-x-bearer; a build links one module declaring a name"
+        );
+        let other = Mechanism::declare(
+            "xmip-core-authenticate-bearer",
+            "bearer",
+            IdentityClass::HighAssurance,
+            Layer::Transport,
+            Assurance::Authenticates,
+        );
+        let twice = Declared::collect([declared("xmip-core-authenticate-bearer", "bearer"), other])
+            .expect_err("twice, otherwise");
+        assert!(
+            twice.contains("declared twice by xmip-core-authenticate-bearer"),
+            "{twice}"
+        );
     }
 }

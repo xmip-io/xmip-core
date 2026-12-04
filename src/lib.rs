@@ -106,7 +106,7 @@ pub use id::{
     NodeId, PartyId, SectionId, StreamId,
 };
 pub use isolation::IdentityContext;
-pub use mechanism::{Assurance, IdentityClass, Layer, Mechanism};
+pub use mechanism::{Assurance, IdentityClass, Layer, Mechanism, Mechanisms};
 pub use outcomes::{Failed, Outcomes, Place, Succeeded};
 pub use phase::ExecutionPhase;
 pub use purpose::Purpose;

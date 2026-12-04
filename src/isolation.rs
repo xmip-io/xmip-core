@@ -91,7 +91,7 @@ impl fmt::Display for IdentityContext {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mechanism;
+    use crate::mechanism::stand_in as mechanism;
 
     fn kerberos(delegation: &str) -> IdentityContext {
         IdentityContext::new(&mechanism::kerberos())
