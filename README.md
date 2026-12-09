@@ -43,8 +43,8 @@ What it holds, a file for each:
 - **Identity**: the vocabulary the three gates share — `Mechanism` with its
   class, layer and assurance (`mechanism.rs`), `Established`, `Purpose`
   (`receive`, `operate`, `process`, `send`), `IdentityContext`
-  (`isolation.rs`, ADR-0022) and the two directions, `Arriving` and
-  `Departing`. The core declares no mechanism: each is declared by the
+  (`isolation.rs`, ADR-0022) and the direction of what arrives,
+  `Arriving`. The core declares no mechanism: each is declared by the
   module that implements it, and a word a configuration writes is looked up
   among what the build collected (ADR-0068, amendment 2026-12-04). The
   stand-ins a test uses are under `test-support`.

@@ -55,6 +55,10 @@ mod severity;
 /// next record is chained, and the digest (ADR-0070 clause 5).
 #[cfg(feature = "std")]
 pub mod audit_chain;
+/// A thread's end, told as it comes, so a stop waits for it until a
+/// deadline without polling.
+#[cfg(feature = "std")]
+pub mod ending;
 /// The fastest of five: the figure the millisecond rule holds a measured
 /// time to, for a node's own report and every test.
 pub mod fastest;
@@ -73,20 +77,25 @@ pub mod settings;
 /// beside it, and the disk's time: its waits for a storage device to sync.
 #[cfg(feature = "std")]
 pub mod spent;
-/// A thread waiting under a lock until woken or due, its due time kept to
-/// the microsecond (the owner, 2026-10-16).
-#[cfg(feature = "std")]
-pub mod wake;
 /// A failure the work goes on past, told and counted, never dropped unread;
 /// and what a caught panic said.
 #[cfg(feature = "std")]
 pub mod told;
+/// A thread waiting under a lock until woken or due, its due time kept to
+/// the microsecond (the owner, 2026-10-16).
+#[cfg(feature = "std")]
+pub mod wake;
 
 /// What the process holds in memory, for tests of bounded memory.
 #[cfg(feature = "test-support")]
 pub mod held;
 /// The one latency spread the estate's tests hold a wait to.
 #[cfg(feature = "test-support")]
+#[expect(
+    clippy::expect_used,
+    clippy::print_stdout,
+    reason = "test support: a measurement that cannot be made fails its test, and each spread is printed for whoever reads the run"
+)]
 pub mod latency;
 /// The processor time a thread and the process have used: what a node's
 /// own share of a Message is counted in.
@@ -101,7 +110,7 @@ mod system;
 #[cfg(feature = "std")]
 pub use clock::SystemClock;
 pub use clock::{Clock, NANOS_A_SECOND};
-pub use direction::{Arriving, Departing};
+pub use direction::Arriving;
 pub use error::Failure;
 pub use established::Established;
 #[cfg(feature = "uuid-v7")]

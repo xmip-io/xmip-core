@@ -74,7 +74,7 @@ fn a_notify_wakes_within_a_millisecond() {
                     });
                 guard = again;
                 assert!(!came, "notified, not due");
-                let woke = guard.take().map(|sent| sent.elapsed()).unwrap_or_default();
+                let woke = guard.take().map_or_default(|sent| sent.elapsed());
                 answer.send(woke).expect("the notifier waits");
             }
         })

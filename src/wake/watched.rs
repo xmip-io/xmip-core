@@ -80,7 +80,7 @@ impl<T> DerefMut for Held<'_, T> {
     }
 }
 
-impl<'a, T> Held<'a, T> {
+impl<T> Held<'_, T> {
     /// Let go of the lock until notified, and take it again. A wake may
     /// come with nothing notified: wait in a loop, or use
     /// [`Held::wait_while`].

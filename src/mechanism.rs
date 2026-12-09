@@ -214,7 +214,8 @@ impl Declared {
     /// one declares it twice with other facts: silence would let one
     /// module's mechanism stand for another's.
     pub fn collect(mechanisms: impl IntoIterator<Item = Mechanism>) -> Result<Self, String> {
-        let mut declared: Vec<Mechanism> = Vec::new();
+        let mechanisms = mechanisms.into_iter();
+        let mut declared: Vec<Mechanism> = Vec::with_capacity(mechanisms.size_hint().0);
         for mechanism in mechanisms {
             match declared.iter().find(|seen| seen.name() == mechanism.name()) {
                 None => declared.push(mechanism),

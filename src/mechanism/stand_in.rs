@@ -8,7 +8,10 @@
 //! `anonymous`, `edi-x12-interchange` and `passkey` are declared nowhere
 //! else: no module implements them yet, and only tests name them.
 
-use super::{Assurance::*, IdentityClass::*, Layer::*, Mechanism};
+use super::Assurance::{Authenticates, Identifies};
+use super::IdentityClass::{Anonymous, Federated, HighAssurance, SharedSecret};
+use super::Layer::{Message, Transport};
+use super::Mechanism;
 
 /// The module every stand-in is declared by.
 pub const MODULE: &str = "stand-in";

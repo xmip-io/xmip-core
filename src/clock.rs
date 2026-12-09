@@ -98,6 +98,11 @@ pub struct SystemClock;
 impl Clock for SystemClock {
     /// A moment before the epoch, which no clock this runs under reports, is
     /// counted backwards from it.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "SystemClock holds the estate's one reading of the wall clock \
+                  (rust-style.md section 5e)"
+    )]
     fn unix_timestamp_nanos(&self) -> i128 {
         let now = std::time::SystemTime::now();
         match now.duration_since(std::time::UNIX_EPOCH) {
@@ -147,8 +152,12 @@ impl Stepped {
     /// # Panics
     ///
     /// Where `by` is longer than some 292 years.
+    #[expect(
+        clippy::expect_used,
+        reason = "a test's clock: a span past 292 years is a defect in the test"
+    )]
     pub fn pass(&self, by: Duration) {
-        let by = i64::try_from(by.as_nanos()).expect("a span a test passes");
+        let by = i64::try_from(by.as_nanos()).expect("a test should pass less than 292 years");
         self.wall.fetch_add(by, Ordering::SeqCst);
         self.monotonic.fetch_add(by, Ordering::SeqCst);
     }
@@ -159,8 +168,12 @@ impl Stepped {
     /// # Panics
     ///
     /// Where `wall` is more than some 292 years from the epoch.
+    #[expect(
+        clippy::expect_used,
+        reason = "a test's clock: a moment past 292 years is a defect in the test"
+    )]
     pub fn set_wall(&self, wall: i128) {
-        let wall = i64::try_from(wall).expect("a moment within 292 years of the epoch");
+        let wall = i64::try_from(wall).expect("a test should set a moment within 292 years");
         self.wall.store(wall, Ordering::SeqCst);
     }
 }
@@ -255,7 +268,7 @@ mod tests {
     #[test]
     fn a_reading_handed_on_reads_the_clock_it_was_made_of_as_it_is_stepped() {
         let stepped = std::sync::Arc::new(Stepped::default());
-        let clock: std::sync::Arc<dyn Clock> = stepped.clone();
+        let clock: std::sync::Arc<dyn Clock> = std::sync::Arc::<Stepped>::clone(&stepped);
         let now = reading(&clock);
         drop(clock);
         assert_eq!(now(), 0);

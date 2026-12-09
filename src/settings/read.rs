@@ -269,7 +269,9 @@ pub fn duration(text: &str) -> Result<Duration, String> {
     let digits = text.trim().bytes().take_while(u8::is_ascii_digit).count();
     let (number, unit) = text.trim().split_at(digits);
     let refused = || alloc::format!("{text:?} is not a number and ms, s, m or h");
-    let number: u64 = number.parse().map_err(|_| refused())?;
+    let number: u64 = number
+        .parse()
+        .map_err(|cause| alloc::format!("{}: {cause}", refused()))?;
     match unit {
         "ms" => Ok(Duration::from_millis(number)),
         "s" => Ok(Duration::from_secs(number)),
@@ -287,6 +289,10 @@ impl Read {
             .map(|(_, value)| value)
     }
 
+    #[expect(
+        clippy::panic,
+        reason = "a module reading a setting its own declaration leaves optional and without a default is a defect in that module, found by its first test"
+    )]
     fn absent(&self, name: &str) -> ! {
         panic!(
             "{} reads {name:?} as always there; its declaration must make it \
@@ -513,8 +519,8 @@ mod tests {
 
     #[test]
     fn a_duration_default_is_written_in_its_largest_whole_unit() {
-        assert_eq!(duration_written(Duration::from_secs(7200)), "2h");
-        assert_eq!(duration_written(Duration::from_secs(300)), "5m");
+        assert_eq!(duration_written(Duration::from_hours(2)), "2h");
+        assert_eq!(duration_written(Duration::from_mins(5)), "5m");
         assert_eq!(duration_written(Duration::from_millis(1500)), "1500ms");
         let written = duration_written(Duration::from_secs(30));
         assert_eq!(duration(&written), Ok(Duration::from_secs(30)));
@@ -523,13 +529,23 @@ mod tests {
     #[test]
     fn a_duration_is_a_number_and_its_unit() {
         assert_eq!(duration("250ms"), Ok(Duration::from_millis(250)));
-        assert_eq!(duration("2m"), Ok(Duration::from_secs(120)));
+        assert_eq!(duration("2m"), Ok(Duration::from_mins(2)));
         assert!(duration("5").is_err());
         assert!(duration("five s").is_err());
     }
 
     #[test]
     fn a_table_is_text_by_its_key_and_anything_else_in_it_is_refused_by_key() {
+        const PATH: &Settings = &Settings {
+            technology: "x",
+            settings: &[Setting {
+                name: "namespaces",
+                kind: Kind::Table,
+                presence: Presence::Optional,
+                meaning: "Each prefix to its URI.",
+                applies: Applies::Both,
+            }],
+        };
         let text = |value: &str| Given::Text(value.into());
         let table = |entries: &[(&str, Given)]| Given::Table(pairs(entries));
         let read = held(
@@ -554,16 +570,6 @@ mod tests {
         assert!(held(Kind::Table, &text("o")).is_err());
         assert!(held(Kind::Text, &table(&[])).is_err());
 
-        const PATH: &Settings = &Settings {
-            technology: "x",
-            settings: &[Setting {
-                name: "namespaces",
-                kind: Kind::Table,
-                presence: Presence::Optional,
-                meaning: "Each prefix to its URI.",
-                applies: Applies::Both,
-            }],
-        };
         let read = PATH
             .read(
                 Applies::Both,

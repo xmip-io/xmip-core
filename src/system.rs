@@ -9,7 +9,11 @@
 //! amendment 2026-10-17): these are C interfaces and are reached no other
 //! way. Every block says where its pointers come from, how long they live
 //! and who closes the handles.
-#![allow(unsafe_code)]
+#![expect(
+    unsafe_code,
+    reason = "the kernel event, the waitable timer, processor time and the counting \
+              allocator are C interfaces, reached no other way"
+)]
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) use windows::time_stamp;
@@ -36,6 +40,7 @@ mod allocator {
 
     /// The system's allocator, counting what is held and the most held
     /// since the count was last reset.
+    #[derive(Debug)]
     pub struct Counted;
 
     pub(crate) static HELD: AtomicUsize = AtomicUsize::new(0);

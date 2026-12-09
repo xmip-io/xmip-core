@@ -175,6 +175,10 @@ mod tests {
     /// takes the one token handed out, and any woken beside it finds none
     /// and waits again.
     #[test]
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "a waiter counts itself and says so under the lock it then waits on, so no token is handed out before it waits"
+    )]
     fn notify_one_wakes_a_waiter_and_notify_all_the_rest() {
         // How many wait, the tokens handed out, and how many were taken;
         // the waiters' wake, and the one that tells this thread.
@@ -190,6 +194,7 @@ mod tests {
                     let mut guard = wake.wait_while(mutex, guard, |state| state.1 == 0);
                     guard.1 -= 1;
                     guard.2 += 1;
+                    drop(guard);
                     told.notify_all();
                 })
             })
@@ -227,7 +232,7 @@ mod tests {
         };
         let (mutex, wake) = &*shared;
         while !notifier.is_finished() {
-            let _ = wake.wait_timeout(mutex, mutex.locked(), Duration::from_micros(50));
+            drop(wake.wait_timeout(mutex, mutex.locked(), Duration::from_micros(50)));
         }
         notifier.join().expect("notified");
         let began = Instant::now();

@@ -12,7 +12,10 @@
 //! finds it ends with [`Torn`] (rust-style.md section 7c).
 
 use core::fmt;
-use std::sync::{Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use core::time::Duration;
+use std::sync::{
+    Condvar, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard,
+};
 
 /// A `Mutex` taken whether or not it is poisoned.
 pub trait Locked<T: ?Sized> {
@@ -23,6 +26,39 @@ pub trait Locked<T: ?Sized> {
 impl<T: ?Sized> Locked<T> for Mutex<T> {
     fn locked(&self) -> MutexGuard<'_, T> {
         self.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// A `Condvar` waited on whether or not the lock it pairs with is poisoned,
+/// on [`Locked`]'s terms: the value the lock guards stays whole.
+pub trait Waited {
+    /// Let go of the lock until notified, and hold it again. A wake may come
+    /// with nothing notified.
+    fn waited<'a, T>(&self, guard: MutexGuard<'a, T>) -> MutexGuard<'a, T>;
+
+    /// Let go of the lock until notified or `left` has passed, and hold it
+    /// again: the guard, and whether `left` passed.
+    fn waited_for<'a, T>(
+        &self,
+        guard: MutexGuard<'a, T>,
+        left: Duration,
+    ) -> (MutexGuard<'a, T>, bool);
+}
+
+impl Waited for Condvar {
+    fn waited<'a, T>(&self, guard: MutexGuard<'a, T>) -> MutexGuard<'a, T> {
+        self.wait(guard).unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn waited_for<'a, T>(
+        &self,
+        guard: MutexGuard<'a, T>,
+        left: Duration,
+    ) -> (MutexGuard<'a, T>, bool) {
+        let (guard, timed) = self
+            .wait_timeout(guard, left)
+            .unwrap_or_else(PoisonError::into_inner);
+        (guard, timed.timed_out())
     }
 }
 
@@ -39,6 +75,10 @@ pub trait Whole<T: ?Sized> {
 }
 
 impl<T: ?Sized> Whole<T> for Mutex<T> {
+    #[expect(
+        clippy::map_err_ignore,
+        reason = "the poison error holds the guard to a torn value, which is let go"
+    )]
     fn whole(&self) -> Result<MutexGuard<'_, T>, Torn> {
         self.lock().map_err(|_| Torn)
     }
@@ -112,5 +152,20 @@ mod tests {
         .join();
         assert!(panicked.is_err());
         assert_eq!(mutex.whole().map(|value| *value), Err(Torn));
+    }
+
+    #[test]
+    fn a_wait_on_a_lock_a_thread_panicked_under_holds_it_again_with_its_value() {
+        let mutex = Arc::new(Mutex::new(1));
+        let held = Arc::clone(&mutex);
+        let panicked = thread::spawn(move || {
+            let _held = held.lock();
+            panic!("held");
+        })
+        .join();
+        assert!(panicked.is_err() && mutex.is_poisoned());
+        let (guard, passed) = Condvar::new().waited_for(mutex.locked(), Duration::from_millis(1));
+        assert!(passed, "nothing notified it");
+        assert_eq!(*guard, 1);
     }
 }

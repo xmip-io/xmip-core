@@ -3,6 +3,7 @@
 //! piece at a time, without a buffer of its own for every Stream.
 
 use alloc::vec::Vec;
+use core::fmt;
 use std::io::{self, Write};
 
 /// What is written gathered into `piece` and written to `inner` a piece at
@@ -10,6 +11,14 @@ use std::io::{self, Write};
 pub struct Writing<'a> {
     inner: &'a mut dyn Write,
     piece: &'a mut Vec<u8>,
+}
+
+impl fmt::Debug for Writing<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Writing")
+            .field("gathered", &self.piece.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl<'a> Writing<'a> {
