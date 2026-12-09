@@ -530,11 +530,10 @@ mod tests {
 
     #[test]
     fn a_table_is_text_by_its_key_and_anything_else_in_it_is_refused_by_key() {
-        let text = |value: &str| Given::Text(value.into());
-        let table = |entries: &[(&str, Given)]| Given::Table(pairs(entries));
+        let table = |entries: &[(String, Given)]| Given::Table(entries.to_vec());
         let read = held(
             Kind::Table,
-            &table(&[("o", text("urn:example:order")), ("p", text("urn:p"))]),
+            &table(&[given("o", "urn:example:order"), given("p", "urn:p")]),
         );
         assert_eq!(
             read,
@@ -544,14 +543,14 @@ mod tests {
             ]))
         );
         assert_eq!(
-            held(Kind::Table, &table(&[("o", Given::Integer(1))])),
+            held(Kind::Table, &table(&[("o".into(), Given::Integer(1))])),
             Err("\"o\" is not text".into())
         );
         assert_eq!(
-            held(Kind::Table, &table(&[("o", text(" "))])),
+            held(Kind::Table, &table(&[given("o", " ")])),
             Err("\"o\" is empty".into())
         );
-        assert!(held(Kind::Table, &text("o")).is_err());
+        assert!(held(Kind::Table, &Given::Text("o".into())).is_err());
         assert!(held(Kind::Text, &table(&[])).is_err());
 
         const PATH: &Settings = &Settings {
@@ -567,7 +566,7 @@ mod tests {
         let read = PATH
             .read(
                 Applies::Both,
-                &pairs(&[("namespaces", table(&[("o", text("urn:o"))]))]),
+                &pairs(&[("namespaces", table(&[given("o", "urn:o")]))]),
             )
             .expect("reads");
         assert_eq!(
