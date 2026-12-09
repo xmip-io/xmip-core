@@ -61,7 +61,8 @@ pub mod fastest;
 /// The working state a step keeps between Streams, made once and reset.
 #[cfg(feature = "std")]
 pub mod kept;
-/// A lock taken even where another thread panicked holding it, in one place.
+/// A lock taken where another thread panicked holding it, in one place, and
+/// one refused where a panicking writer can have torn its value.
 #[cfg(feature = "std")]
 pub mod lock;
 pub mod mechanism;
@@ -76,6 +77,10 @@ pub mod spent;
 /// the microsecond (the owner, 2026-10-16).
 #[cfg(feature = "std")]
 pub mod wake;
+/// A failure the work goes on past, told and counted, never dropped unread;
+/// and what a caught panic said.
+#[cfg(feature = "std")]
+pub mod told;
 
 /// What the process holds in memory, for tests of bounded memory.
 #[cfg(feature = "test-support")]

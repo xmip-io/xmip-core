@@ -55,7 +55,7 @@ impl fmt::Display for Torn {
     }
 }
 
-impl std::error::Error for Torn {}
+impl core::error::Error for Torn {}
 
 /// An `RwLock` read or written whether or not it is poisoned.
 pub trait ReadWriteLocked<T: ?Sized> {
