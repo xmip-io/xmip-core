@@ -4,6 +4,8 @@
 //! and the technology calls it to build itself, so what is refused and what
 //! a technology is given cannot disagree.
 
+mod narrowed;
+
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::time::Duration;
