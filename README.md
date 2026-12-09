@@ -42,9 +42,11 @@ What it holds, a file for each:
   `kept/writing.rs`).
 - **Identity**: the vocabulary the three gates share — `Mechanism` with its
   class, layer and assurance (`mechanism.rs`), `Established`, `Purpose`
-  (`receive`, `operate`, `process`, `send`), `IdentityContext`
-  (`isolation.rs`, ADR-0022) and the two directions, `Arriving` and
-  `Departing`. The core declares no mechanism: each is declared by the
+  (`receive`, `operate`, `process`, `send`), `IdentityContext` and
+  `Residency`, the one evaluation of ADR-0022's clauses 3 and 4 on the
+  contexts one Host Service's or one node's work runs under, which the
+  Security Report presents (`isolation.rs`, ADR-0022, amendment
+  2026-12-09), and the two directions, `Arriving` and `Departing`. The core declares no mechanism: each is declared by the
   module that implements it, and a word a configuration writes is looked up
   among what the build collected (ADR-0068, amendment 2026-12-04). The
   stand-ins a test uses are under `test-support`.

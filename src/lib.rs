@@ -105,7 +105,7 @@ pub use id::{
     ArtifactId, AuditId, ClusterId, EventId, ExecutionId, IdGenerator, JourneyId, MessageId,
     NodeId, PartyId, SectionId, StreamId,
 };
-pub use isolation::IdentityContext;
+pub use isolation::{IdentityContext, Residency, Resident};
 pub use mechanism::{Assurance, IdentityClass, Layer, Mechanism, Mechanisms};
 pub use outcomes::{Failed, Outcomes, Place, Succeeded};
 pub use phase::ExecutionPhase;
