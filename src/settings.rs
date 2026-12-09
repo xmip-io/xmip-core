@@ -41,7 +41,7 @@
 mod read;
 mod refusal;
 
-pub use read::{Given, Read, duration};
+pub use read::{Given, Read, duration, given};
 pub use refusal::{Refusal, Refused};
 
 /// One technology's settings: every setting a Location may give it, beyond
@@ -240,6 +240,23 @@ impl Settings {
             .iter()
             .filter(move |setting| setting.applies.covers(side))
     }
+
+    /// Holds the declaration sound: the one line a technology's tests say of
+    /// their own, `SETTINGS.assert_sound()`.
+    ///
+    /// # Panics
+    /// When [`Settings::problems`] finds any, naming the technology and each
+    /// problem.
+    #[track_caller]
+    pub fn assert_sound(&self) {
+        let problems = self.problems();
+        assert!(
+            problems.is_empty(),
+            "{}'s settings are not sound: {}",
+            self.technology,
+            problems.join("; ")
+        );
+    }
 }
 
 #[cfg(test)]
@@ -303,5 +320,29 @@ mod tests {
         assert_eq!(EXAMPLE.setting("group").map(|s| s.kind), Some(Kind::Text));
         assert!(EXAMPLE.setting("nothing").is_none());
         assert_eq!(Settings::none("x").settings, []);
+    }
+
+    #[test]
+    fn a_sound_declaration_holds() {
+        EXAMPLE.assert_sound();
+        Settings::none("x").assert_sound();
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "x's settings are not sound: \"W\" is not a snake_case name; \"W\" has no"
+    )]
+    fn an_unsound_declaration_panics_naming_the_technology_and_each_problem() {
+        Settings {
+            technology: "x",
+            settings: &[Setting {
+                name: "W",
+                kind: Kind::Text,
+                presence: Presence::Optional,
+                meaning: "",
+                applies: Applies::Both,
+            }],
+        }
+        .assert_sound();
     }
 }
