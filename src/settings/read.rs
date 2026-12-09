@@ -8,6 +8,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::time::Duration;
 
+use super::refusal::Unheld;
 use super::{Applies, Fixed, Kind, Presence, Refusal, Refused, Settings};
 
 /// A value as a Location wrote it, before it is read: what TOML holds.
@@ -97,7 +98,7 @@ impl Settings {
                     technology: self.technology,
                     setting: setting.name,
                     expected: setting.kind.word(),
-                    reason,
+                    reason: reason.to_string(),
                 }),
             }
         }
@@ -122,7 +123,7 @@ impl Settings {
                         technology: self.technology,
                         setting: setting.name,
                         expected: setting.kind.word(),
-                        reason,
+                        reason: reason.to_string(),
                     }),
                 },
             }
@@ -214,13 +215,12 @@ pub(super) fn duration_written(duration: Duration) -> String {
 }
 
 /// `value` as `kind` holds it, or why it is not one.
-fn held(kind: Kind, value: &Given) -> Result<Held, String> {
-    let wrong = || alloc::format!("a {} was given", value.word());
+fn held(kind: Kind, value: &Given) -> Result<Held, Unheld> {
     match (kind, value) {
         (Kind::Text, Given::Text(text)) => Ok(Held::Text(text.clone())),
         (Kind::Address | Kind::Secret, Given::Text(text)) => {
             if text.trim().is_empty() {
-                Err("it is empty".to_string())
+                Err(Unheld::Empty)
             } else {
                 Ok(Held::Text(text.clone()))
             }
@@ -229,20 +229,24 @@ fn held(kind: Kind, value: &Given) -> Result<Held, String> {
             if choices.contains(&text.as_str()) {
                 Ok(Held::Text(text.clone()))
             } else {
-                Err(alloc::format!(
-                    "{text:?} is not one of {}",
-                    choices.join(", ")
-                ))
+                Err(Unheld::NoChoice {
+                    text: text.clone(),
+                    choices,
+                })
             }
         }
-        (Kind::Duration, Given::Text(text)) => duration(text).map(Held::Duration),
+        (Kind::Duration, Given::Text(text)) => {
+            duration(text).map(Held::Duration).map_err(Unheld::Duration)
+        }
         (Kind::Integer { minimum, maximum }, Given::Integer(number)) => {
             if (minimum..=maximum).contains(number) {
                 Ok(Held::Integer(*number))
             } else {
-                Err(alloc::format!(
-                    "{number} is not from {minimum} to {maximum}"
-                ))
+                Err(Unheld::Outside {
+                    number: *number,
+                    minimum,
+                    maximum,
+                })
             }
         }
         (Kind::Boolean, Given::Boolean(flag)) => Ok(Held::Boolean(*flag)),
@@ -250,12 +254,12 @@ fn held(kind: Kind, value: &Given) -> Result<Held, String> {
             .iter()
             .map(|(key, value)| match value {
                 Given::Text(text) if !text.trim().is_empty() => Ok((key.clone(), text.clone())),
-                Given::Text(_) => Err(alloc::format!("{key:?} is empty")),
-                _ => Err(alloc::format!("{key:?} is not text")),
+                Given::Text(_) => Err(Unheld::BlankEntry(key.clone())),
+                _ => Err(Unheld::EntryNotText(key.clone())),
             })
             .collect::<Result<_, _>>()
             .map(Held::Table),
-        _ => Err(wrong()),
+        _ => Err(Unheld::Given(value.word())),
     }
 }
 
@@ -560,11 +564,11 @@ mod tests {
             ]))
         );
         assert_eq!(
-            held(Kind::Table, &table(&[("o", Given::Integer(1))])),
+            held(Kind::Table, &table(&[("o", Given::Integer(1))])).map_err(|why| why.to_string()),
             Err("\"o\" is not text".into())
         );
         assert_eq!(
-            held(Kind::Table, &table(&[("o", text(" "))])),
+            held(Kind::Table, &table(&[("o", text(" "))])).map_err(|why| why.to_string()),
             Err("\"o\" is empty".into())
         );
         assert!(held(Kind::Table, &text("o")).is_err());

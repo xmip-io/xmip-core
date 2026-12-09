@@ -127,7 +127,7 @@ impl Drop for Entered {
         let now = credit();
         let before = self.before.take();
         let working = before.is_some();
-        ENTERED.with(|entered| *entered.borrow_mut() = before);
+        ENTERED.set(before);
         MARK.set(
             working
                 .then(|| now.or_else(ProcessorTime::try_thread))
@@ -143,8 +143,8 @@ impl Drop for Entered {
 fn credit() -> Option<ProcessorTime> {
     let mark = MARK.get()?;
     let now = ProcessorTime::try_thread()?;
-    ENTERED.with(|entered| {
-        if let Some(spent) = entered.borrow().as_ref() {
+    ENTERED.with_borrow(|entered| {
+        if let Some(spent) = entered {
             spent.add(now.since(mark));
         }
     });

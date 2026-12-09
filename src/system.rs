@@ -195,9 +195,11 @@ mod windows {
         use windows_sys::Win32::System::Threading::GetCurrentThread;
         use windows_sys::Win32::System::WindowsProgramming::QueryThreadCycleTime;
         let mut cycles = 0_u64;
-        // SAFETY: the current thread's pseudo handle needs no closing;
-        // `cycles` lives across the call, which writes it once.
-        let done = unsafe { QueryThreadCycleTime(GetCurrentThread(), &raw mut cycles) };
+        // SAFETY: the current thread's pseudo handle, which needs no
+        // closing; the call takes nothing.
+        let thread = unsafe { GetCurrentThread() };
+        // SAFETY: `cycles` lives across the call, which writes it once.
+        let done = unsafe { QueryThreadCycleTime(thread, &raw mut cycles) };
         (done != 0).then_some(cycles)
     }
 
@@ -216,9 +218,11 @@ mod windows {
         use windows_sys::Win32::System::Threading::GetCurrentProcess;
         use windows_sys::Win32::System::WindowsProgramming::QueryProcessCycleTime;
         let mut cycles = 0_u64;
-        // SAFETY: the current process's pseudo handle needs no closing;
-        // `cycles` lives across the call, which writes it once.
-        let done = unsafe { QueryProcessCycleTime(GetCurrentProcess(), &raw mut cycles) };
+        // SAFETY: the current process's pseudo handle, which needs no
+        // closing; the call takes nothing.
+        let process = unsafe { GetCurrentProcess() };
+        // SAFETY: `cycles` lives across the call, which writes it once.
+        let done = unsafe { QueryProcessCycleTime(process, &raw mut cycles) };
         (done != 0).then_some(cycles)
     }
 }
