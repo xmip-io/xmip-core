@@ -13,20 +13,24 @@
 //! keeps the priority boost Windows gives a satisfied wait. Every other
 //! target waits on `std::sync::Condvar`, as before.
 //!
-//! A wait takes the `Mutex` its guard came from, because on Windows the
-//! lock is let go of and taken again here, and std gives a guard no way to
-//! name its lock. A guard from another lock unlocks that one and returns
-//! this one's: wrong, never unsound.
+//! A wait here takes the `Mutex` its guard came from, because on Windows
+//! the lock is let go of and taken again here, and std gives a guard no way
+//! to name its lock. A guard from another lock unlocks that one and returns
+//! this one's: wrong, never unsound. [`Watched`] holds the value and its
+//! wake as one, and its guard, [`Held`], waits on its own lock alone, so
+//! that misuse cannot be written; a value waited on is a [`Watched`].
 //!
 //! [`Revision`] is the wait most of the estate needs: a count one thread
-//! raises and others wait past, built on [`Wake`] once.
+//! raises and others wait past, built on [`Watched`] once.
 
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 mod revision;
+mod watched;
 
 pub use revision::Revision;
+pub use watched::{Held, Watched};
 
 cfg_select! {
     windows => {

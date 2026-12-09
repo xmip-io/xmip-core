@@ -1,10 +1,17 @@
-//! A lock taken even where another thread panicked holding it.
+//! A lock taken where another thread panicked holding it, and one that is
+//! not.
 //!
 //! A `std` lock a thread panicked under is poisoned, and taking it returns
-//! an error holding the guard. Xmip's locks guard values every writer keeps
-//! whole between its statements, so the value is still sound: the guard is
-//! taken as it is, in one place, rather than each lock site recovering it.
+//! an error holding the guard; poisoning is advisory (std, `Mutex`). Where
+//! every writer keeps the value whole between its statements, the value is
+//! still sound after such a panic, and [`Locked`] takes the guard as it is,
+//! in one place, rather than each lock site recovering it; the value's own
+//! documentation says that its writers keep it whole. Where a writer
+//! changes the value over several statements that belong together, a panic
+//! between them leaves it torn, and [`Whole`] refuses it: the work that
+//! finds it ends with [`Torn`] (rust-style.md section 7c).
 
+use core::fmt;
 use std::sync::{Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 /// A `Mutex` taken whether or not it is poisoned.
@@ -18,6 +25,37 @@ impl<T: ?Sized> Locked<T> for Mutex<T> {
         self.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
+
+/// A `Mutex` whose value a panicking writer can leave torn, taken only
+/// while no thread has panicked holding it.
+pub trait Whole<T: ?Sized> {
+    /// The guard, waiting for the lock.
+    ///
+    /// # Errors
+    ///
+    /// [`Torn`] when a thread panicked holding the lock, so the value may be
+    /// half-written.
+    fn whole(&self) -> Result<MutexGuard<'_, T>, Torn>;
+}
+
+impl<T: ?Sized> Whole<T> for Mutex<T> {
+    fn whole(&self) -> Result<MutexGuard<'_, T>, Torn> {
+        self.lock().map_err(|_| Torn)
+    }
+}
+
+/// A thread panicked holding the lock, and the value it guards may be
+/// half-written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Torn;
+
+impl fmt::Display for Torn {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a thread panicked holding the lock, and its value may be half-written")
+    }
+}
+
+impl std::error::Error for Torn {}
 
 /// An `RwLock` read or written whether or not it is poisoned.
 pub trait ReadWriteLocked<T: ?Sized> {
@@ -60,5 +98,19 @@ mod tests {
         assert_eq!(*rw.read_locked(), 2);
         *rw.write_locked() = 3;
         assert_eq!(*rw.read_locked(), 3);
+    }
+
+    #[test]
+    fn a_whole_lock_is_refused_once_a_thread_panicked_under_it() {
+        let mutex = Arc::new(Mutex::new(1));
+        assert_eq!(mutex.whole().map(|value| *value), Ok(1));
+        let held = Arc::clone(&mutex);
+        let panicked = thread::spawn(move || {
+            let _held = held.lock();
+            panic!("held");
+        })
+        .join();
+        assert!(panicked.is_err());
+        assert_eq!(mutex.whole().map(|value| *value), Err(Torn));
     }
 }
