@@ -21,7 +21,7 @@ use core::fmt;
 
 macro_rules! id_type {
     ($(#[$meta:meta])* $name:ident) => {
-        /// An Xmip identifier: a UUIDv7 held as a `u128`, sorting by when it
+        /// A Xmip identifier: a UUIDv7 held as a `u128`, sorting by when it
         /// was minted, written and read in canonical 8-4-4-4-12 form.
         $(#[$meta])*
         #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
