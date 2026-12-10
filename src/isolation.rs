@@ -226,7 +226,10 @@ mod tests {
         ]);
         assert_eq!(three.sharing().len(), 3, "each two once");
         assert_eq!(three.sharing()[0], (&constrained, &open));
-        assert!(Residency::default().sharing().is_empty(), "no context, none shared");
+        assert!(
+            Residency::default().sharing().is_empty(),
+            "no context, none shared"
+        );
     }
 
     /// Clause 4: a highAssurance context beside any other is what the
