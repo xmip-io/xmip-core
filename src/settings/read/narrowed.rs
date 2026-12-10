@@ -16,6 +16,11 @@ impl Read {
     /// # Errors
     /// The setting refused when its value is beyond what a `T` holds: the
     /// declaration lets through more than the technology reads.
+    #[expect(
+        clippy::map_err_ignore,
+        reason = "the number and the type it overflows say the refusal; the conversion's own \
+                  error says neither"
+    )]
     pub fn optional_narrowed<T: TryFrom<i64>>(&self, name: &str) -> Result<Option<T>, Refused> {
         let Some(&(setting, Held::Integer(number))) =
             self.values.iter().find(|(held, _)| *held == name)

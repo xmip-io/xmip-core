@@ -216,7 +216,7 @@ mod tests {
         ]);
         assert_eq!(one.contexts().len(), 1);
         assert_eq!(one.contexts()[0].1, ["first", "second"]);
-        assert!(one.sharing().is_empty());
+        assert!(one.sharing().is_empty(), "one context shares with none");
         assert!(one.high_assurance_beside_others().is_empty(), "alone");
 
         let three = Residency::of([
@@ -226,7 +226,7 @@ mod tests {
         ]);
         assert_eq!(three.sharing().len(), 3, "each two once");
         assert_eq!(three.sharing()[0], (&constrained, &open));
-        assert!(Residency::default().sharing().is_empty());
+        assert!(Residency::default().sharing().is_empty(), "no context, none shared");
     }
 
     /// Clause 4: a highAssurance context beside any other is what the
@@ -243,7 +243,10 @@ mod tests {
             [&kerberos("constrained")]
         );
         let shared = Residency::of([resident(&keyed, "one"), resident(&keyed, "two")]);
-        assert!(shared.high_assurance_beside_others().is_empty());
+        assert!(
+            shared.high_assurance_beside_others().is_empty(),
+            "one context twice is beside no other"
+        );
     }
 
     #[test]
