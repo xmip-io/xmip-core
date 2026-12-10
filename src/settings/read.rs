@@ -4,6 +4,8 @@
 //! and the technology calls it to build itself, so what is refused and what
 //! a technology is given cannot disagree.
 
+mod narrowed;
+
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::time::Duration;
@@ -36,6 +38,12 @@ impl Given {
             Self::Other(word) => word,
         }
     }
+}
+
+/// The user set `name` to `value`, as cluster.xmip would give it: `given("topic", "orders")`.
+#[must_use]
+pub fn given(name: impl Into<String>, value: impl Into<String>) -> (String, Given) {
+    (name.into(), Given::Text(value.into()))
 }
 
 /// One value, read and held as its kind.
@@ -138,7 +146,7 @@ impl Settings {
     /// a name that is not `snake_case` or is declared twice, a meaning that
     /// is not a sentence, a range that is empty, a choice of nothing, a
     /// default its own kind refuses. Empty for a sound declaration; every
-    /// technology's tests hold its own to it.
+    /// technology's tests hold its own to it with [`Settings::assert_sound`].
     #[must_use]
     pub fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
@@ -423,20 +431,29 @@ mod tests {
         ],
     };
 
-    fn given(pairs: &[(&str, Given)]) -> Vec<(String, Given)> {
-        pairs
+    fn pairs(entries: &[(&str, Given)]) -> Vec<(String, Given)> {
+        entries
             .iter()
             .map(|(name, value)| ((*name).to_string(), value.clone()))
             .collect()
     }
 
     #[test]
+    fn a_text_setting_is_given_by_its_name() {
+        assert_eq!(
+            given("topic", "orders"),
+            ("topic".to_string(), Given::Text("orders".to_string()))
+        );
+        assert_eq!(
+            given("topic", String::from("orders")),
+            given("topic", "orders")
+        );
+    }
+
+    #[test]
     fn what_is_given_is_read_and_defaults_are_filled() {
         let read = EXAMPLE
-            .read(
-                Applies::Receive,
-                &given(&[("topic", Given::Text("orders".into()))]),
-            )
+            .read(Applies::Receive, &[given("topic", "orders")])
             .expect("reads");
         assert_eq!(read.text("topic"), "orders");
         assert_eq!(read.integer("port"), 9092);
@@ -449,12 +466,12 @@ mod tests {
         let refused = EXAMPLE
             .read(
                 Applies::Send,
-                &given(&[
-                    ("color", Given::Text("lime".into())),
-                    ("port", Given::Text("9092".into())),
-                    ("wait", Given::Text("1s".into())),
-                    ("acks", Given::Text("most".into())),
-                ]),
+                &[
+                    given("color", "lime"),
+                    given("port", "9092"),
+                    given("wait", "1s"),
+                    given("acks", "most"),
+                ],
             )
             .expect_err("refused");
         let said = alloc::format!("{refused}");
@@ -473,7 +490,7 @@ mod tests {
 
     #[test]
     fn a_sound_declaration_has_no_problems_and_an_unsound_one_says_why() {
-        assert!(EXAMPLE.problems().is_empty(), "{:?}", EXAMPLE.problems());
+        EXAMPLE.assert_sound();
         let unsound = Settings {
             technology: "x",
             settings: &[
@@ -515,11 +532,10 @@ mod tests {
 
     #[test]
     fn a_table_is_text_by_its_key_and_anything_else_in_it_is_refused_by_key() {
-        let text = |value: &str| Given::Text(value.into());
-        let table = |entries: &[(&str, Given)]| Given::Table(given(entries));
+        let table = |entries: &[(String, Given)]| Given::Table(entries.to_vec());
         let read = held(
             Kind::Table,
-            &table(&[("o", text("urn:example:order")), ("p", text("urn:p"))]),
+            &table(&[given("o", "urn:example:order"), given("p", "urn:p")]),
         );
         assert_eq!(
             read,
@@ -529,14 +545,14 @@ mod tests {
             ]))
         );
         assert_eq!(
-            held(Kind::Table, &table(&[("o", Given::Integer(1))])),
+            held(Kind::Table, &table(&[("o".into(), Given::Integer(1))])),
             Err("\"o\" is not text".into())
         );
         assert_eq!(
-            held(Kind::Table, &table(&[("o", text(" "))])),
+            held(Kind::Table, &table(&[given("o", " ")])),
             Err("\"o\" is empty".into())
         );
-        assert!(held(Kind::Table, &text("o")).is_err());
+        assert!(held(Kind::Table, &Given::Text("o".into())).is_err());
         assert!(held(Kind::Text, &table(&[])).is_err());
 
         const PATH: &Settings = &Settings {
@@ -552,7 +568,7 @@ mod tests {
         let read = PATH
             .read(
                 Applies::Both,
-                &given(&[("namespaces", table(&[("o", text("urn:o"))]))]),
+                &pairs(&[("namespaces", table(&[given("o", "urn:o")]))]),
             )
             .expect("reads");
         assert_eq!(
