@@ -285,8 +285,7 @@ mod tests {
 
     #[test]
     fn a_side_sees_what_applies_to_it() {
-        let receive: alloc::vec::Vec<_> = EXAMPLE.applying(Applies::Receive).collect();
-        assert_eq!(receive.len(), 2);
+        assert_eq!(EXAMPLE.applying(Applies::Receive).count(), 2);
         let send: alloc::vec::Vec<_> = EXAMPLE.applying(Applies::Send).collect();
         assert_eq!(send.len(), 1);
         assert_eq!(send[0].name, "topic");

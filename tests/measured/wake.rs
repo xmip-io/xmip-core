@@ -59,6 +59,11 @@ fn a_wait_ends_within_a_millisecond_of_its_due_time() {
 /// back on a channel in the round's processor time, as a plain wake's is.
 /// Until 2026-11-15 its 99th percentile was held under five milliseconds.
 #[test]
+#[expect(
+    clippy::significant_drop_tightening,
+    reason = "the waiter holds its lock from one wait to the next, as a waiter under a condition \
+              variable does: each wait lets it go"
+)]
 fn a_notify_wakes_within_a_millisecond() {
     let shared = Arc::new((Mutex::new(None::<Instant>), Wake::new()));
     let (answer, answered) = mpsc::channel();
@@ -74,8 +79,8 @@ fn a_notify_wakes_within_a_millisecond() {
                     });
                 guard = again;
                 assert!(!came, "notified, not due");
-                let woke = guard.take().map(|sent| sent.elapsed()).unwrap_or_default();
-                answer.send(woke).expect("the notifier waits");
+                let took = guard.take().map_or_default(|sent| sent.elapsed());
+                answer.send(took).expect("the notifier waits");
             }
         })
     };

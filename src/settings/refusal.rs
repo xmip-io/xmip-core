@@ -99,6 +99,62 @@ impl fmt::Display for Refused {
 
 impl core::error::Error for Refused {}
 
+/// Why one value is not of its setting's kind, or not within it: what a
+/// [`Refusal::Kind`] says after the kind it expected.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Unheld {
+    /// Another kind was given, by the word for it.
+    Given(&'static str),
+    /// Text that is blank where it may not be.
+    Empty,
+    /// A word that is none of the choices.
+    NoChoice {
+        text: String,
+        choices: &'static [&'static str],
+    },
+    /// A duration's text, refused as [`super::duration`] says.
+    Duration(String),
+    /// A number outside its range.
+    Outside {
+        number: i64,
+        minimum: i64,
+        maximum: i64,
+    },
+    /// A table's entry that is blank.
+    BlankEntry(String),
+    /// A table's entry that is not text.
+    EntryNotText(String),
+}
+
+impl fmt::Display for Unheld {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Given(word) => write!(f, "a {word} was given"),
+            Self::Empty => f.write_str("it is empty"),
+            Self::NoChoice { text, choices } => {
+                write!(f, "{text:?} is not one of ")?;
+                for (index, choice) in choices.iter().enumerate() {
+                    if index > 0 {
+                        f.write_str(", ")?;
+                    }
+                    f.write_str(choice)?;
+                }
+                Ok(())
+            }
+            Self::Duration(refused) => f.write_str(refused),
+            Self::Outside {
+                number,
+                minimum,
+                maximum,
+            } => write!(f, "{number} is not from {minimum} to {maximum}"),
+            Self::BlankEntry(key) => write!(f, "{key:?} is empty"),
+            Self::EntryNotText(key) => write!(f, "{key:?} is not text"),
+        }
+    }
+}
+
+impl core::error::Error for Unheld {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

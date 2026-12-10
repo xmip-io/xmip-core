@@ -73,7 +73,8 @@ impl FastestOfFive {
     /// them; `None` where nothing was measured.
     #[must_use]
     pub fn read(&self) -> Option<Duration> {
-        let mut fastest: Vec<Duration> = self.fastest.iter().copied().collect();
+        let mut fastest = Vec::with_capacity(self.fastest.len() + 1);
+        fastest.extend(self.fastest.iter().copied());
         fastest.extend(self.current.map(|(fastest, _)| fastest));
         fastest.sort();
         fastest.get(fastest.len().checked_sub(1)? / 2).copied()

@@ -10,6 +10,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::time::Duration;
 
+use super::refusal::Unheld;
 use super::{Applies, Fixed, Kind, Presence, Refusal, Refused, Settings};
 
 /// A value as a Location wrote it, before it is read: what TOML holds.
@@ -99,7 +100,7 @@ impl Settings {
                     technology: self.technology,
                     setting: setting.name,
                     expected: setting.kind.word(),
-                    reason,
+                    reason: reason.to_string(),
                 }),
             }
         }
@@ -124,7 +125,7 @@ impl Settings {
                         technology: self.technology,
                         setting: setting.name,
                         expected: setting.kind.word(),
-                        reason,
+                        reason: reason.to_string(),
                     }),
                 },
             }
@@ -216,13 +217,12 @@ pub(super) fn duration_written(duration: Duration) -> String {
 }
 
 /// `value` as `kind` holds it, or why it is not one.
-fn held(kind: Kind, value: &Given) -> Result<Held, String> {
-    let wrong = || alloc::format!("a {} was given", value.word());
+fn held(kind: Kind, value: &Given) -> Result<Held, Unheld> {
     match (kind, value) {
         (Kind::Text, Given::Text(text)) => Ok(Held::Text(text.clone())),
         (Kind::Address | Kind::Secret, Given::Text(text)) => {
             if text.trim().is_empty() {
-                Err("it is empty".to_string())
+                Err(Unheld::Empty)
             } else {
                 Ok(Held::Text(text.clone()))
             }
@@ -231,20 +231,24 @@ fn held(kind: Kind, value: &Given) -> Result<Held, String> {
             if choices.contains(&text.as_str()) {
                 Ok(Held::Text(text.clone()))
             } else {
-                Err(alloc::format!(
-                    "{text:?} is not one of {}",
-                    choices.join(", ")
-                ))
+                Err(Unheld::NoChoice {
+                    text: text.clone(),
+                    choices,
+                })
             }
         }
-        (Kind::Duration, Given::Text(text)) => duration(text).map(Held::Duration),
+        (Kind::Duration, Given::Text(text)) => {
+            duration(text).map(Held::Duration).map_err(Unheld::Duration)
+        }
         (Kind::Integer { minimum, maximum }, Given::Integer(number)) => {
             if (minimum..=maximum).contains(number) {
                 Ok(Held::Integer(*number))
             } else {
-                Err(alloc::format!(
-                    "{number} is not from {minimum} to {maximum}"
-                ))
+                Err(Unheld::Outside {
+                    number: *number,
+                    minimum,
+                    maximum,
+                })
             }
         }
         (Kind::Boolean, Given::Boolean(flag)) => Ok(Held::Boolean(*flag)),
@@ -252,12 +256,12 @@ fn held(kind: Kind, value: &Given) -> Result<Held, String> {
             .iter()
             .map(|(key, value)| match value {
                 Given::Text(text) if !text.trim().is_empty() => Ok((key.clone(), text.clone())),
-                Given::Text(_) => Err(alloc::format!("{key:?} is empty")),
-                _ => Err(alloc::format!("{key:?} is not text")),
+                Given::Text(_) => Err(Unheld::BlankEntry(key.clone())),
+                _ => Err(Unheld::EntryNotText(key.clone())),
             })
             .collect::<Result<_, _>>()
             .map(Held::Table),
-        _ => Err(wrong()),
+        _ => Err(Unheld::Given(value.word())),
     }
 }
 
@@ -271,7 +275,9 @@ pub fn duration(text: &str) -> Result<Duration, String> {
     let digits = text.trim().bytes().take_while(u8::is_ascii_digit).count();
     let (number, unit) = text.trim().split_at(digits);
     let refused = || alloc::format!("{text:?} is not a number and ms, s, m or h");
-    let number: u64 = number.parse().map_err(|_| refused())?;
+    let number: u64 = number
+        .parse()
+        .map_err(|cause| alloc::format!("{}: {cause}", refused()))?;
     match unit {
         "ms" => Ok(Duration::from_millis(number)),
         "s" => Ok(Duration::from_secs(number)),
@@ -289,6 +295,10 @@ impl Read {
             .map(|(_, value)| value)
     }
 
+    #[expect(
+        clippy::panic,
+        reason = "a module reading a setting its own declaration leaves optional and without a default is a defect in that module, found by its first test"
+    )]
     fn absent(&self, name: &str) -> ! {
         panic!(
             "{} reads {name:?} as always there; its declaration must make it \
@@ -515,8 +525,8 @@ mod tests {
 
     #[test]
     fn a_duration_default_is_written_in_its_largest_whole_unit() {
-        assert_eq!(duration_written(Duration::from_secs(7200)), "2h");
-        assert_eq!(duration_written(Duration::from_secs(300)), "5m");
+        assert_eq!(duration_written(Duration::from_hours(2)), "2h");
+        assert_eq!(duration_written(Duration::from_mins(5)), "5m");
         assert_eq!(duration_written(Duration::from_millis(1500)), "1500ms");
         let written = duration_written(Duration::from_secs(30));
         assert_eq!(duration(&written), Ok(Duration::from_secs(30)));
@@ -525,13 +535,23 @@ mod tests {
     #[test]
     fn a_duration_is_a_number_and_its_unit() {
         assert_eq!(duration("250ms"), Ok(Duration::from_millis(250)));
-        assert_eq!(duration("2m"), Ok(Duration::from_secs(120)));
+        assert_eq!(duration("2m"), Ok(Duration::from_mins(2)));
         assert!(duration("5").is_err());
         assert!(duration("five s").is_err());
     }
 
     #[test]
     fn a_table_is_text_by_its_key_and_anything_else_in_it_is_refused_by_key() {
+        const PATH: &Settings = &Settings {
+            technology: "x",
+            settings: &[Setting {
+                name: "namespaces",
+                kind: Kind::Table,
+                presence: Presence::Optional,
+                meaning: "Each prefix to its URI.",
+                applies: Applies::Both,
+            }],
+        };
         let table = |entries: &[(String, Given)]| Given::Table(entries.to_vec());
         let read = held(
             Kind::Table,
@@ -545,26 +565,17 @@ mod tests {
             ]))
         );
         assert_eq!(
-            held(Kind::Table, &table(&[("o".into(), Given::Integer(1))])),
+            held(Kind::Table, &table(&[("o".into(), Given::Integer(1))]))
+                .map_err(|why| why.to_string()),
             Err("\"o\" is not text".into())
         );
         assert_eq!(
-            held(Kind::Table, &table(&[given("o", " ")])),
+            held(Kind::Table, &table(&[given("o", " ")])).map_err(|why| why.to_string()),
             Err("\"o\" is empty".into())
         );
         assert!(held(Kind::Table, &Given::Text("o".into())).is_err());
         assert!(held(Kind::Text, &table(&[])).is_err());
 
-        const PATH: &Settings = &Settings {
-            technology: "x",
-            settings: &[Setting {
-                name: "namespaces",
-                kind: Kind::Table,
-                presence: Presence::Optional,
-                meaning: "Each prefix to its URI.",
-                applies: Applies::Both,
-            }],
-        };
         let read = PATH
             .read(
                 Applies::Both,

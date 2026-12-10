@@ -1,10 +1,10 @@
 //! Every Xmip identifier, and the one generator that mints them.
 //!
-//! Every Xmip identifier is a **UUIDv7 held as a `u128`**.
+//! Every Xmip identifier is a **`UUIDv7` held as a `u128`**.
 //!
 //! A UUID is 128 bits, so the newtype and the UUID are the same value in two
 //! shapes. The newtype is what stops a `JourneyId` being passed where a
-//! `MessageId` belongs; the UUIDv7 is what makes it sort by creation time.
+//! `MessageId` belongs; the `UUIDv7` is what makes it sort by creation time.
 //!
 //! v7 leads with a 48-bit Unix millisecond timestamp, so identifiers written in
 //! sequence land in sequence. Against the RocksDB-style store in
@@ -21,7 +21,7 @@ use core::fmt;
 
 macro_rules! id_type {
     ($(#[$meta:meta])* $name:ident) => {
-        /// A Xmip identifier: a UUIDv7 held as a `u128`, sorting by when it
+        /// A Xmip identifier: a `UUIDv7` held as a `u128`, sorting by when it
         /// was minted, written and read in canonical 8-4-4-4-12 form.
         $(#[$meta])*
         #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -151,7 +151,7 @@ id_type!(PartyId);
 
 /// Produces identifier values.
 ///
-/// **Implementations must return UUIDv7.** The trait cannot enforce it, so it
+/// **Implementations must return `UUIDv7`.** The trait cannot enforce it, so it
 /// is stated here and satisfied by [`UuidV7Generator`]. An implementation
 /// returning random values still compiles and still works — and quietly
 /// forfeits the sort locality the whole choice was made for.
@@ -159,7 +159,7 @@ pub trait IdGenerator: Send + Sync {
     fn next_u128(&self) -> u128;
 }
 
-/// The canonical [`IdGenerator`]. UUIDv7, per RFC 9562.
+/// The canonical [`IdGenerator`]. `UUIDv7`, per RFC 9562.
 #[cfg(feature = "uuid-v7")]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct UuidV7Generator;

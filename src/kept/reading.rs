@@ -3,6 +3,7 @@
 //! before a gzip trailer or a zip entry's descriptor — is buffered without
 //! a buffer of its own for every Stream.
 
+use core::fmt;
 use std::io::{self, BufRead, Read};
 
 /// `inner` read a piece at a time into `piece`.
@@ -11,6 +12,16 @@ pub struct Reading<'a> {
     piece: &'a mut [u8],
     at: usize,
     end: usize,
+}
+
+impl fmt::Debug for Reading<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Reading")
+            .field("piece", &self.piece.len())
+            .field("at", &self.at)
+            .field("end", &self.end)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<'a> Reading<'a> {

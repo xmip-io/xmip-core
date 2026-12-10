@@ -9,7 +9,11 @@
 //! amendment 2026-10-17): these are C interfaces and are reached no other
 //! way. Every block says where its pointers come from, how long they live
 //! and who closes the handles.
-#![allow(unsafe_code)]
+#![expect(
+    unsafe_code,
+    reason = "the kernel event, the waitable timer, processor time and the counting \
+              allocator are C interfaces, reached no other way"
+)]
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) use windows::time_stamp;
@@ -36,6 +40,7 @@ mod allocator {
 
     /// The system's allocator, counting what is held and the most held
     /// since the count was last reset.
+    #[derive(Debug)]
     pub struct Counted;
 
     pub(crate) static HELD: AtomicUsize = AtomicUsize::new(0);
@@ -190,9 +195,11 @@ mod windows {
         use windows_sys::Win32::System::Threading::GetCurrentThread;
         use windows_sys::Win32::System::WindowsProgramming::QueryThreadCycleTime;
         let mut cycles = 0_u64;
-        // SAFETY: the current thread's pseudo handle needs no closing;
-        // `cycles` lives across the call, which writes it once.
-        let done = unsafe { QueryThreadCycleTime(GetCurrentThread(), &raw mut cycles) };
+        // SAFETY: the current thread's pseudo handle, which needs no
+        // closing; the call takes nothing.
+        let thread = unsafe { GetCurrentThread() };
+        // SAFETY: `cycles` lives across the call, which writes it once.
+        let done = unsafe { QueryThreadCycleTime(thread, &raw mut cycles) };
         (done != 0).then_some(cycles)
     }
 
@@ -211,9 +218,11 @@ mod windows {
         use windows_sys::Win32::System::Threading::GetCurrentProcess;
         use windows_sys::Win32::System::WindowsProgramming::QueryProcessCycleTime;
         let mut cycles = 0_u64;
-        // SAFETY: the current process's pseudo handle needs no closing;
-        // `cycles` lives across the call, which writes it once.
-        let done = unsafe { QueryProcessCycleTime(GetCurrentProcess(), &raw mut cycles) };
+        // SAFETY: the current process's pseudo handle, which needs no
+        // closing; the call takes nothing.
+        let process = unsafe { GetCurrentProcess() };
+        // SAFETY: `cycles` lives across the call, which writes it once.
+        let done = unsafe { QueryProcessCycleTime(process, &raw mut cycles) };
         (done != 0).then_some(cycles)
     }
 }

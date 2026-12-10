@@ -12,8 +12,10 @@
 //! Message made 50 futex calls against 55.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Instant;
+
+use crate::lock::Waited;
 
 /// The threads waiting, as std keeps them, and how many there are.
 #[derive(Default)]
@@ -41,18 +43,10 @@ impl Waiters {
     ) -> (MutexGuard<'a, T>, bool) {
         self.waiting.fetch_add(1, Ordering::SeqCst);
         let woken = match until {
-            None => (
-                self.ready
-                    .wait(guard)
-                    .unwrap_or_else(PoisonError::into_inner),
-                false,
-            ),
+            None => (self.ready.waited(guard), false),
             Some(until) => {
                 let left = until.saturating_duration_since(Instant::now());
-                let (guard, _) = self
-                    .ready
-                    .wait_timeout(guard, left)
-                    .unwrap_or_else(PoisonError::into_inner);
+                let (guard, _) = self.ready.waited_for(guard, left);
                 (guard, Instant::now() >= until)
             }
         };

@@ -132,7 +132,7 @@ impl Secret {
     /// In words that never repeat the value, where it is not of its kind.
     pub fn new(name: SecretName, kind: SecretKind, value: Vec<u8>) -> Result<Self, String> {
         let value = Zeroizing::new(value);
-        let text = core::str::from_utf8(&value).ok();
+        let text = str::from_utf8(&value).ok();
         let holds = |label: &str| text.is_some_and(|text| pem_holds(text, label));
         let fits = match kind {
             SecretKind::Password => text.is_some_and(|text| !text.is_empty()),
@@ -167,7 +167,7 @@ impl Secret {
     /// The value as text: every kind is UTF-8, checked as it was made.
     #[must_use]
     pub fn text(&self) -> &str {
-        core::str::from_utf8(&self.value).unwrap_or_default()
+        str::from_utf8(&self.value).unwrap_or_default()
     }
 
     /// The value, where the secret is of `kind`.
@@ -229,13 +229,11 @@ mod tests {
     use super::*;
     use alloc::string::ToString;
 
-    /// A value drawn for the test, never one written down.
+    /// A value drawn for the test, never one written down: the process's
+    /// random hash keys, fresh for each draw.
     fn drawn() -> String {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-        format!(
-            "drawn-{:x}",
-            now.map(|since| since.as_nanos()).unwrap_or_default()
-        )
+        use std::hash::{BuildHasher, RandomState};
+        format!("drawn-{:x}", RandomState::new().hash_one(0_u8))
     }
 
     fn name() -> SecretName {

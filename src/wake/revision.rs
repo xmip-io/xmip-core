@@ -2,17 +2,14 @@
 //! thread tells others that something changed, at once, without their
 //! looking again and again. Revision 0 is nothing raised yet.
 
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
-use super::Wake;
-use crate::lock::Locked;
+use super::Watched;
 
 /// A revision raised by one thread and waited on by others.
 #[derive(Debug, Default)]
 pub struct Revision {
-    count: Mutex<u64>,
-    raised: Wake,
+    count: Watched<u64>,
 }
 
 impl Revision {
@@ -20,28 +17,23 @@ impl Revision {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            count: Mutex::new(0),
-            raised: Wake::new(),
+            count: Watched::new(0),
         }
-    }
-
-    fn count(&self) -> MutexGuard<'_, u64> {
-        self.count.locked()
     }
 
     /// Raise it, waking every thread waiting; the revision now. It never
     /// comes back to 0.
     pub fn raise(&self) -> u64 {
-        let mut count = self.count();
+        let mut count = self.count.lock();
         *count = count.wrapping_add(1).max(1);
-        self.raised.notify_all();
+        count.notify_all();
         *count
     }
 
     /// The revision now.
     #[must_use]
     pub fn now(&self) -> u64 {
-        *self.count()
+        *self.count.lock()
     }
 
     /// Wait up to `within` for the revision to pass `after`; the revision
@@ -54,18 +46,16 @@ impl Revision {
     /// `stopped` says so when [`Revision::wake`] wakes the wait; the
     /// revision then.
     pub fn wait_unless(&self, after: u64, within: Duration, stopped: impl Fn() -> bool) -> u64 {
-        let (count, _) =
-            self.raised
-                .wait_timeout_while(&self.count, self.count(), within, |count| {
-                    *count <= after && !stopped()
-                });
+        let (count, _) = self
+            .count
+            .lock()
+            .wait_timeout_while(within, |count| *count <= after && !stopped());
         *count
     }
 
     /// Wake every wait without raising, so each looks at what stops it.
     pub fn wake(&self) {
-        let _count = self.count();
-        self.raised.notify_all();
+        self.count.lock().notify_all();
     }
 }
 

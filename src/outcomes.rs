@@ -32,7 +32,7 @@ pub struct Place {
     pub line: Option<u64>,
     /// The column, from one.
     pub column: Option<u64>,
-    /// A path into the item: an XPath, a JSON Pointer.
+    /// A path into the item: an `XPath`, a JSON Pointer.
     pub path: Option<String>,
 }
 
@@ -229,9 +229,7 @@ mod tests {
         let mut failures = Outcomes::new("debatch", "record");
         for _ in 0..5 {
             let at = failures.took();
-            if !at.is_multiple_of(2) {
-                failures.succeed(at, None);
-            } else {
+            if at.is_multiple_of(2) {
                 let unit = Some(String::from("unit 'Lines' of 'Units'"));
                 let failed = failures.fail(("record-refused", "no record"), unit, at);
                 failed.at.line = Some(1);
@@ -239,6 +237,8 @@ mod tests {
                 if at == 4 {
                     failed.cause = Some("a field is missing".into());
                 }
+            } else {
+                failures.succeed(at, None);
             }
         }
         assert_eq!(

@@ -102,6 +102,11 @@ impl Waiters {
     }
 
     /// Take `event` off the list; whether it was on it.
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "the list is held from finding the event to taking it off, so no notify takes it \
+                  between; the guard's last use is the removal"
+    )]
     fn withdraw(&self, event: &Arc<Event>) -> bool {
         let mut waiting = self.waiting();
         let at = waiting.iter().position(|each| Arc::ptr_eq(each, event));

@@ -21,6 +21,7 @@ pub use writing::Writing;
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
+use core::fmt;
 use std::sync::Mutex;
 
 use crate::lock::Locked;
@@ -29,6 +30,12 @@ use crate::lock::Locked;
 pub struct Kept<T> {
     idle: Mutex<Vec<T>>,
     make: Box<dyn Fn() -> T + Send + Sync>,
+}
+
+impl<T> fmt::Debug for Kept<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Kept").finish_non_exhaustive()
+    }
 }
 
 impl<T: Send> Kept<T> {
@@ -61,7 +68,7 @@ mod tests {
     #[test]
     fn a_state_is_made_once_and_kept_for_the_next_stream() {
         let made = Arc::new(AtomicUsize::new(0));
-        let counting = made.clone();
+        let counting = Arc::clone(&made);
         let kept = Kept::new(move || {
             counting.fetch_add(1, Ordering::Relaxed);
             Vec::<u8>::with_capacity(16)

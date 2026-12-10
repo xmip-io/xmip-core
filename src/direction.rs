@@ -1,14 +1,6 @@
-//! The two directions: how a Stream got in, and how a Message goes out.
-//!
-//! ADR-0019 is *Identity, Parties and the two directions*, and `terminology.md`
-//! files arrivals and departures together for the same reason — an operator
-//! watching an estate is watching things come in and things go out.
-//!
-//! **The two are deliberately not the same three.** A Stream can arrive by
-//! being detected; a Message cannot depart that way, because nothing outside
-//! Xmip is watching on Xmip's behalf. Collection replaces detection, and the
-//! difference is operational: a pushed departure fails at Xmip and is Xmip's to
-//! retry, a collected one waits, and its failure mode is nobody turning up.
+//! How a Stream got in (ADR-0019, *Identity, Parties and the two
+//! directions*). Its counterpart for a Message going out, `Departing`, was
+//! deleted on 2026-12-09: no code read it.
 //!
 //! Separate from how an identity was established — see [`crate::established`].
 
@@ -42,48 +34,6 @@ impl fmt::Display for Arriving {
         f.write_str(match self {
             Self::Pushed => "pushed",
             Self::Detected => "detected",
-            Self::Scheduled => "scheduled",
-        })
-    }
-}
-
-/// How a Stream leaves Xmip.
-///
-/// The mirror of [`Arriving`], and deliberately not the same three words. A
-/// Stream can arrive by being detected, because Xmip can watch; it cannot
-/// depart by being detected, because nothing outside Xmip is watching on Xmip's
-/// behalf. What replaces it is collection — Xmip holds the Stream and something
-/// comes and takes it.
-///
-/// ```text
-/// Pushed      Xmip connects and sends it
-/// Collected   Xmip holds it and something comes and gets it
-/// Scheduled   a timer fires and Xmip sends what has accumulated
-/// ```
-///
-/// The distinction is not cosmetic. A pushed departure fails at Xmip and is
-/// Xmip's to retry; a collected one waits, and its failure mode is nobody
-/// turning up. Reporting them as one number makes an unreachable Party and an
-/// idle one look identical on the same dashboard.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum Departing {
-    /// Xmip connects and sends. HTTP, SFTP, AS2, a queue producer.
-    Pushed,
-    /// Xmip holds it and something comes and gets it — a solicit-response
-    /// reply, a Party polling an outbox, a client calling an API.
-    ///
-    /// Xmip is the server, so it presents no identity: the collector does, and
-    /// is put through the same three gates an arrival is.
-    Collected,
-    /// A timer fires and Xmip sends what has accumulated.
-    Scheduled,
-}
-
-impl fmt::Display for Departing {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Pushed => "pushed",
-            Self::Collected => "collected",
             Self::Scheduled => "scheduled",
         })
     }

@@ -58,7 +58,8 @@ fn a_stream_s_reads_and_its_closing_are_its_io() {
     {
         let _entered = spent.entered();
         let mut read = ReadOnIo::new(Slow(Duration::from_millis(20)));
-        let _ = std::io::Read::read(&mut read, &mut [0; 8]);
+        let read_bytes = std::io::Read::read(&mut read, &mut [0; 8]).expect("a slow read");
+        assert_eq!(read_bytes, 0, "the slow reader reads nothing");
         drop(read);
     }
     let own = spent.own(Duration::ZERO);

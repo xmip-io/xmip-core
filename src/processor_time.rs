@@ -104,10 +104,16 @@ impl ProcessorTime {
         duration(self.count.saturating_sub(earlier.count))
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "the public readings document the panic: where the system does not count \
+                  processor time no measurement can be made; ProcessorTime::try_thread is the \
+                  reading that answers None"
+    )]
     fn now(scope: Scope) -> Self {
         Self {
             scope,
-            count: count(scope).expect("the operating system counts processor time"),
+            count: count(scope).expect("the operating system should count processor time"),
         }
     }
 }

@@ -88,7 +88,7 @@ impl Spent {
     /// meanwhile, outside its I/O, is the account's.
     pub fn entered(&self) -> Entered {
         let now = credit();
-        let before = ENTERED.with(|entered| entered.borrow_mut().replace(self.clone()));
+        let before = ENTERED.with_borrow_mut(|entered| entered.replace(self.clone()));
         MARK.set(now.or_else(ProcessorTime::try_thread));
         Entered { before }
     }
@@ -117,6 +117,7 @@ fn nanos(duration: Duration) -> u64 {
 /// A thread working for a Message's account ([`Spent::entered`]); what it
 /// worked for before, once dropped.
 #[must_use]
+#[derive(Debug)]
 pub struct Entered {
     before: Option<Spent>,
 }
@@ -126,7 +127,7 @@ impl Drop for Entered {
         let now = credit();
         let before = self.before.take();
         let working = before.is_some();
-        ENTERED.with(|entered| *entered.borrow_mut() = before);
+        ENTERED.set(before);
         MARK.set(
             working
                 .then(|| now.or_else(ProcessorTime::try_thread))
@@ -142,8 +143,8 @@ impl Drop for Entered {
 fn credit() -> Option<ProcessorTime> {
     let mark = MARK.get()?;
     let now = ProcessorTime::try_thread()?;
-    ENTERED.with(|entered| {
-        if let Some(spent) = entered.borrow().as_ref() {
+    ENTERED.with_borrow(|entered| {
+        if let Some(spent) = entered {
             spent.add(now.since(mark));
         }
     });
@@ -154,7 +155,7 @@ fn credit() -> Option<ProcessorTime> {
 /// The account this thread works for now, if any.
 #[must_use]
 pub fn current() -> Option<Spent> {
-    ENTERED.with(|entered| entered.borrow().clone())
+    ENTERED.with_borrow(Clone::clone)
 }
 
 /// `io` run, its processor time not the account's this thread works for:
@@ -192,6 +193,7 @@ pub fn on_sync<T>(sync: impl FnOnce() -> T) -> T {
 /// A reader whose every read is an I/O ([`on_io`]), and its closing: a
 /// Stream read from its transport, and let go of there — a file closed,
 /// which the operating system's file system does.
+#[derive(Debug)]
 pub struct ReadOnIo<R>(Option<R>);
 
 impl<R> ReadOnIo<R> {

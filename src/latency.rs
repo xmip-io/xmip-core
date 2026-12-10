@@ -73,6 +73,7 @@ pub fn spread(what: &str, taken: Vec<Duration>) -> Spread {
 /// The machine's own wake beside a measured round: a thread blocked on a
 /// plain channel, woken by a stamp, which answers on another. Measured
 /// round by round beside what a test measures, under the same load.
+#[derive(Debug)]
 pub struct PlainWake {
     tell: mpsc::Sender<Instant>,
     back: mpsc::Receiver<Duration>,
@@ -139,6 +140,7 @@ const MILLISECOND: Duration = Duration::from_millis(1);
 ///
 /// The median and the tail are printed and held by nothing: on a machine
 /// busy on every processor they measure the scheduler.
+#[derive(Debug)]
 pub struct Rounds {
     /// Each round's wall clock.
     pub took: Vec<Duration>,
@@ -194,6 +196,11 @@ impl Rounds {
     /// Where a round's wall clock or its processor time is a millisecond or
     /// more beyond the plain wake's, the fastest of five, or nothing was
     /// measured.
+    #[expect(
+        clippy::must_use_candidate,
+        reason = "a test holds its rounds for the assertions in this; the spread it answers is \
+                  for a test that reads it on"
+    )]
     pub fn hold(self, what: &str) -> Spread {
         let took = spread(what, self.took);
         let usual = spread("a plain wake beside it", self.woke).fastest_of_five;
@@ -311,7 +318,7 @@ mod tests {
         let mut calls = 0;
         let (last, fastest, _) = at_once("a sleep of 3 ms", || {
             calls += 1;
-            std::thread::sleep(Duration::from_millis(3));
+            thread::sleep(Duration::from_millis(3));
             calls
         });
         assert_eq!((calls, last), (FIVE, FIVE));
