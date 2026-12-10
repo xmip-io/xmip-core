@@ -161,11 +161,17 @@ mod tests {
     #[test]
     fn a_thread_that_returns_or_unwinds_tells_its_end() {
         let returns = Ends::spawn(thread::Builder::new(), || 3).expect("it should start");
-        assert_eq!(returns.joined_by(Instant::now() + LONG, "a thread"), Some(3));
+        assert_eq!(
+            returns.joined_by(Instant::now() + LONG, "a thread"),
+            Some(3)
+        );
         let unwinds = Ends::spawn(thread::Builder::new(), || -> u8 { panic!("a defect") })
             .expect("it should start");
         assert!(unwinds.ending().ended_by(Instant::now() + LONG));
-        assert_eq!(unwinds.joined_by(Instant::now(), "a thread that panics"), None);
+        assert_eq!(
+            unwinds.joined_by(Instant::now(), "a thread that panics"),
+            None
+        );
     }
 
     #[test]

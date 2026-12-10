@@ -130,9 +130,9 @@ impl<T> Held<'_, T> {
         condition: impl FnMut(&mut T) -> bool,
     ) -> (Self, bool) {
         let of = self.of;
-        let (guard, ran_out) =
-            of.wake
-                .wait_timeout_while(&of.value, self.guard, timeout, condition);
+        let (guard, ran_out) = of
+            .wake
+            .wait_timeout_while(&of.value, self.guard, timeout, condition);
         (Self { guard, of }, ran_out)
     }
 

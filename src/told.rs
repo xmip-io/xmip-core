@@ -111,7 +111,10 @@ mod tests {
     fn work_that_panicked_is_told_and_work_that_answered_passes_its_answer() {
         assert_eq!(caught(|| 3, "work"), Some(3));
         let before = count();
-        assert_eq!(caught(|| -> u8 { panic!("a defect") }, "work that panics"), None);
+        assert_eq!(
+            caught(|| -> u8 { panic!("a defect") }, "work that panics"),
+            None
+        );
         assert!(count() > before);
     }
 
@@ -126,8 +129,7 @@ mod tests {
         let formatted =
             panic::catch_unwind(|| panic!("number {number}")).expect_err("it should panic");
         assert_eq!(said(formatted.as_ref()), "number 7", "a String");
-        let other =
-            panic::catch_unwind(|| panic::panic_any(7_u8)).expect_err("it should panic");
+        let other = panic::catch_unwind(|| panic::panic_any(7_u8)).expect_err("it should panic");
         assert_eq!(said(other.as_ref()), "it said nothing readable");
     }
 }
