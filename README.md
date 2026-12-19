@@ -42,7 +42,7 @@ What it holds, a file for each:
   `kept/writing.rs`).
 - **Identity**: the vocabulary the three gates share — `Mechanism` with its
   class, layer and assurance (`mechanism.rs`), `Established`, `Purpose`
-  (`receive`, `operate`, `process`, `send`), `IdentityContext` and
+  (`receive`, `operate`, `process`, `send`, and `both` for receive and send), `IdentityContext` and
   `Residency`, the one evaluation of ADR-0022's clauses 3 and 4 on the
   contexts one Host Service's or one node's work runs under, which the
   Security Report presents (`isolation.rs`, ADR-0022, amendment

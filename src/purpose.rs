@@ -1,23 +1,24 @@
 //! What an identity is configured for.
 //!
 //! ADR-0019 clause 4. A Party's identities are per purpose because they differ
-//! in kind, not only in value: two of the four match something arriving and
-//! need no secret, two produce proof and name where the material is kept.
+//! in kind, not only in value: incoming matching and outgoing proof remain
+//! distinct; Both combines Receive and Send without process or operator rights.
 
 use core::fmt;
 
 /// What an identity is configured for.
 ///
 /// A Party's identities are per purpose because they genuinely differ, and they
-/// differ in kind rather than only in value. Two of the four match something
-/// arriving and need no secret; two produce proof and name where the material
-/// is kept. ADR-0019 clause 4.
+/// differ in kind rather than only in value. Receiving and operating match
+/// something arriving; processing and sending produce proof. Both combines
+/// Receive and Send. ADR-0019 clause 4 and amendment 2026-12-15.
 ///
 /// ```text
 /// Receive    a Party arrives          matcher
 /// Operate    a person drives Xmip       matcher
 /// Process    Xmip runs as somebody      secret
 /// Send       Xmip is the client         secret
+/// Both       receive and send           matcher and secret reference
 /// ```
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Purpose {
@@ -47,6 +48,8 @@ pub enum Purpose {
     /// ADR-0009 still applies. Recognizing an operator is not granting them
     /// anything; a Party is recognized, a role is granted.
     Operate,
+    /// Both incoming identity matching and outgoing proof.
+    Both,
 }
 
 impl Purpose {
@@ -57,7 +60,21 @@ impl Purpose {
     /// proof, so both name where the material is kept.
     #[must_use]
     pub const fn needs_secret(self) -> bool {
-        matches!(self, Self::Process | Self::Send)
+        matches!(self, Self::Process | Self::Send | Self::Both)
+    }
+
+    /// Whether this configured purpose covers the operation being asked.
+    /// Both covers receive and send, never process or operate.
+    #[must_use]
+    pub const fn allows(self, asked: Self) -> bool {
+        matches!(
+            (self, asked),
+            (Self::Both, Self::Receive | Self::Send | Self::Both)
+                | (Self::Receive, Self::Receive)
+                | (Self::Send, Self::Send)
+                | (Self::Process, Self::Process)
+                | (Self::Operate, Self::Operate)
+        )
     }
 
     /// The word it is written in, here and nowhere else: what a Party's
@@ -66,6 +83,7 @@ impl Purpose {
     pub const fn word(self) -> &'static str {
         match self {
             Self::Receive => "receive",
+            Self::Both => "both",
             Self::Process => "process",
             Self::Send => "send",
             Self::Operate => "operate",
@@ -76,5 +94,20 @@ impl Purpose {
 impl fmt::Display for Purpose {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.word())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Purpose;
+
+    #[test]
+    fn both_covers_only_incoming_and_outgoing_never_operator_or_process_rights() {
+        assert!(Purpose::Both.allows(Purpose::Receive));
+        assert!(Purpose::Both.allows(Purpose::Send));
+        assert!(!Purpose::Both.allows(Purpose::Operate));
+        assert!(!Purpose::Both.allows(Purpose::Process));
+        assert!(Purpose::Both.needs_secret());
+        assert!(!Purpose::Receive.allows(Purpose::Send));
     }
 }
