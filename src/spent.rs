@@ -166,9 +166,38 @@ pub fn on_io<T>(io: impl FnOnce() -> T) -> T {
     }
     credit();
     MARK.set(None);
-    let done = io();
+    let _restore = Restore::Working;
+    io()
+}
+
+/// Count Xmip work requested by an I/O callback on this thread.
+/// Nested I/O is still excluded. Without a Message account this just
+/// calls the producer, without reading the processor clock.
+pub fn on_work<T>(work: impl FnOnce() -> T) -> T {
+    if MARK.get().is_some() || ENTERED.with_borrow(Option::is_none) {
+        return work();
+    }
     MARK.set(ProcessorTime::try_thread());
-    done
+    let _restore = Restore::Io;
+    work()
+}
+
+// Restore the enclosing scope on a normal return, an error or unwinding.
+enum Restore {
+    Working,
+    Io,
+}
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        match self {
+            Self::Working => MARK.set(ProcessorTime::try_thread()),
+            Self::Io => {
+                credit();
+                MARK.set(None);
+            }
+        }
+    }
 }
 
 /// `sync` run, a wait for a storage device to sync — `fsync`,
@@ -230,6 +259,24 @@ mod tests {
         while ProcessorTime::thread().since(began) < for_ {
             core::hint::spin_loop();
         }
+    }
+
+    #[test]
+    fn a_producer_counts_only_its_work_inside_an_engine_call() {
+        on_work(|| assert!(MARK.get().is_none()));
+        let account = Spent::begin();
+        let _entered = account.entered();
+        on_io(|| {
+            assert!(MARK.get().is_none());
+            on_work(|| {
+                assert!(MARK.get().is_some());
+                on_work(|| assert!(MARK.get().is_some()));
+                on_io(|| assert!(MARK.get().is_none()));
+                assert!(MARK.get().is_some());
+            });
+            assert!(MARK.get().is_none());
+        });
+        assert!(MARK.get().is_some());
     }
 
     #[test]
