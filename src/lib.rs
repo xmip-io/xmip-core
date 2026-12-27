@@ -47,6 +47,7 @@ mod isolation;
 mod outcomes;
 mod phase;
 mod purpose;
+pub mod rate;
 mod scalar;
 mod secret;
 mod severity;
