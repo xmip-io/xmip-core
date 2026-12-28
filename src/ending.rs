@@ -6,16 +6,14 @@
 //!
 //! A thread started by [`Ends::spawn`] holds the guard [`Ending::telling`]
 //! from its start; dropped as the thread returns or unwinds, it tells. The
-//! stopper joins it with [`Ends::joined_by`], or waits with
-//! [`Ending::ended_by_asking`] where the thread must be asked again while
-//! it is waited for: a read on a pipe has no timeout to look between, and
-//! is cancelled each time in case it began after the cancel before.
+//! stopper joins it with [`Ends::joined_by`], or waits for its end alone
+//! with [`Ending::ended_by`].
 
 use alloc::sync::Arc;
 use core::mem::DropGuard;
 use std::io;
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::told::joined;
 use crate::wake::Watched;
@@ -65,32 +63,6 @@ impl Ending {
     pub fn ended_by(&self, until: Instant) -> bool {
         let (ended, _) = self.0.lock().wait_until_while(until, |ended| !*ended);
         *ended
-    }
-
-    /// Whether the thread ended by `until`: `ask` run first, and again after
-    /// each `every` it has not, for a thread whose wait a stop must cancel
-    /// more than once; woken the moment it ends. Where `ask` answers false
-    /// the wait ends there, and says the thread has not ended.
-    pub fn ended_by_asking(
-        &self,
-        until: Instant,
-        every: Duration,
-        mut ask: impl FnMut() -> bool,
-    ) -> bool {
-        loop {
-            if !ask() {
-                return self.ended();
-            }
-            let turn = Instant::now()
-                .checked_add(every)
-                .map_or(until, |next| next.min(until));
-            if self.ended_by(turn) {
-                return true;
-            }
-            if Instant::now() >= until {
-                return false;
-            }
-        }
     }
 }
 
@@ -154,6 +126,8 @@ impl<T> Ends<T> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     const LONG: Duration = Duration::from_secs(5);
@@ -179,21 +153,12 @@ mod tests {
         let ending = Ending::new();
         let telling = ending.telling();
         assert!(!ending.ended_by(Instant::now() + Duration::from_millis(5)));
-        let mut asked = 0;
-        let until = Instant::now() + Duration::from_millis(20);
-        let every = Duration::from_millis(1);
-        assert!(!ending.ended_by_asking(until, every, || {
-            asked += 1;
-            true
-        }));
-        assert!(asked > 1, "asked again while it ran: {asked}");
-        assert!(!ending.ended_by_asking(Instant::now() + LONG, every, || false));
         drop(telling);
-        assert!(ending.ended_by_asking(Instant::now(), LONG, || true));
+        assert!(ending.ended_by(Instant::now()));
     }
 
     #[test]
-    fn a_wait_for_an_end_wakes_as_it_comes_not_at_the_next_turn() {
+    fn a_wait_for_an_end_wakes_as_it_comes_not_at_its_deadline() {
         let ending = Ending::new();
         let telling = ending.telling();
         let ends = thread::spawn(move || {
@@ -201,7 +166,7 @@ mod tests {
             drop(telling);
         });
         let began = Instant::now();
-        assert!(ending.ended_by_asking(began + LONG, LONG, || true));
+        assert!(ending.ended_by(began + LONG));
         assert!(began.elapsed() < LONG / 2, "{:?}", began.elapsed());
         ends.join().expect("it should end");
     }
