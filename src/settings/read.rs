@@ -266,7 +266,7 @@ fn held(kind: Kind, value: &Given) -> Result<Held, Unheld> {
 }
 
 /// A duration's text, a whole number and its unit: `250ms`, `30s`, `5m`,
-/// `1h`. The one reading of a configured duration: a setting's, and a
+/// `1h`, `90d`. The one reading of a configured duration: a setting's, and a
 /// Send Port's retry backoff in `xmip-core-configure`.
 ///
 /// # Errors
@@ -274,7 +274,7 @@ fn held(kind: Kind, value: &Given) -> Result<Held, Unheld> {
 pub fn duration(text: &str) -> Result<Duration, String> {
     let digits = text.trim().bytes().take_while(u8::is_ascii_digit).count();
     let (number, unit) = text.trim().split_at(digits);
-    let refused = || alloc::format!("{text:?} is not a number and ms, s, m or h");
+    let refused = || alloc::format!("{text:?} is not a number and ms, s, m, h or d");
     let number: u64 = number
         .parse()
         .map_err(|cause| alloc::format!("{}: {cause}", refused()))?;
@@ -283,6 +283,7 @@ pub fn duration(text: &str) -> Result<Duration, String> {
         "s" => Ok(Duration::from_secs(number)),
         "m" => Ok(Duration::from_secs(number.saturating_mul(60))),
         "h" => Ok(Duration::from_secs(number.saturating_mul(3600))),
+        "d" => Ok(Duration::from_secs(number.saturating_mul(86_400))),
         _ => Err(refused()),
     }
 }
@@ -536,6 +537,7 @@ mod tests {
     fn a_duration_is_a_number_and_its_unit() {
         assert_eq!(duration("250ms"), Ok(Duration::from_millis(250)));
         assert_eq!(duration("2m"), Ok(Duration::from_mins(2)));
+        assert_eq!(duration("90d"), Ok(Duration::from_hours(90 * 24)));
         assert!(duration("5").is_err());
         assert!(duration("five s").is_err());
     }

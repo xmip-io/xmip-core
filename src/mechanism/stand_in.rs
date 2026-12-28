@@ -160,7 +160,7 @@ pub fn edi_x12_interchange() -> Mechanism {
 /// A stand-in for `ip`.
 #[must_use]
 pub fn ip() -> Mechanism {
-    Mechanism::declare(MODULE, "ip", SharedSecret, Transport, Identifies)
+    Mechanism::declare(MODULE, "ip", SharedSecret, Transport, Identifies).naming_a_network_address()
 }
 
 /// A stand-in for `mac`.

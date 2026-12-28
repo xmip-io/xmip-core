@@ -118,6 +118,7 @@ pub struct Mechanism {
     layer: Layer,
     assurance: Assurance,
     module: &'static str,
+    network_address: bool,
 }
 
 impl Mechanism {
@@ -144,7 +145,17 @@ impl Mechanism {
             layer,
             assurance,
             module,
+            network_address: false,
         }
+    }
+
+    /// Declared as naming a network address: the value of an identity it
+    /// carries is the address the far end is at, which a rule on networks
+    /// reads. Any other mechanism's value is a name, whatever it looks like.
+    #[must_use]
+    pub const fn naming_a_network_address(mut self) -> Self {
+        self.network_address = true;
+        self
     }
 
     /// The word a configuration writes for it: the last segment of the
@@ -174,6 +185,13 @@ impl Mechanism {
     #[must_use]
     pub const fn assurance(&self) -> Assurance {
         self.assurance
+    }
+
+    /// Whether the value of an identity it carries is a network address, as
+    /// its module declared ([`Mechanism::naming_a_network_address`]).
+    #[must_use]
+    pub const fn names_a_network_address(&self) -> bool {
+        self.network_address
     }
 
     /// Whether this mechanism can settle the authentication gate on its own.
@@ -294,6 +312,16 @@ mod tests {
         assert_eq!(built.named("not-declared"), None);
         let again = Declared::collect([key.clone(), key]).expect("handed in twice");
         assert_eq!(again.declared().len(), 1);
+    }
+
+    #[test]
+    fn a_value_is_a_network_address_only_where_the_module_declares_it_whatever_the_name() {
+        let named = declared("xmip-partner-x-ip", "ip");
+        assert!(!named.names_a_network_address());
+        let address = declared("xmip-partner-x-far-end", "far-end").naming_a_network_address();
+        assert!(address.names_a_network_address());
+        let twice = Declared::collect([named.clone(), named.naming_a_network_address()]);
+        assert!(twice.is_err(), "declared twice, otherwise");
     }
 
     #[test]
