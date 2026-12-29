@@ -51,6 +51,7 @@ pub mod rate;
 mod scalar;
 mod secret;
 mod severity;
+mod word;
 
 /// The audit chain's rule, once: where a writer's chain starts, how each
 /// next record is chained, and the digest (ADR-0070 clause 5).
@@ -128,3 +129,4 @@ pub use purpose::Purpose;
 pub use scalar::ScalarValue;
 pub use secret::{SECRET_NAME_LONGEST, Secret, SecretKind, SecretName, Secrets};
 pub use severity::Severity;
+pub use word::Word;

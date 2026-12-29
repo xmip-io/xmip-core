@@ -19,6 +19,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
+use crate::Word;
+
 /// Mechanisms a test stands in with, declared by no module.
 #[cfg(any(test, feature = "test-support"))]
 pub mod stand_in;
@@ -58,14 +60,22 @@ pub enum IdentityClass {
     Anonymous,
 }
 
-impl fmt::Display for IdentityClass {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
+impl IdentityClass {
+    /// The word it is written in, here and nowhere else.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
             Self::HighAssurance => "highAssurance",
             Self::Federated => "federated",
             Self::SharedSecret => "sharedSecret",
             Self::Anonymous => "anonymous",
-        })
+        }
+    }
+}
+
+impl fmt::Display for IdentityClass {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.word())
     }
 }
 
@@ -113,7 +123,7 @@ pub enum Assurance {
 /// [`Mechanism::declare`], and is never built from configuration.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Mechanism {
-    name: String,
+    name: Word,
     class: IdentityClass,
     layer: Layer,
     assurance: Assurance,
@@ -134,7 +144,7 @@ impl Mechanism {
     #[must_use]
     pub fn declare(
         module: &'static str,
-        name: impl Into<String>,
+        name: impl Into<Word>,
         class: IdentityClass,
         layer: Layer,
         assurance: Assurance,
@@ -164,6 +174,12 @@ impl Mechanism {
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The name, as every Message that presents it shares it.
+    #[must_use]
+    pub fn word(&self) -> Word {
+        self.name.clone()
     }
 
     /// The module that declared it.
@@ -289,7 +305,7 @@ impl Mechanisms for Vec<Mechanism> {
 mod tests {
     use super::*;
 
-    fn declared(module: &'static str, name: &str) -> Mechanism {
+    fn declared(module: &'static str, name: &'static str) -> Mechanism {
         Mechanism::declare(
             module,
             name,

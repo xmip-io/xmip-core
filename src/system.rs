@@ -28,7 +28,7 @@ pub(crate) use unix::{process_cpu_nanos, thread_cpu_nanos};
 #[cfg(feature = "test-support")]
 pub use allocator::Counted;
 #[cfg(feature = "test-support")]
-pub(crate) use allocator::{HELD, MOST};
+pub(crate) use allocator::{HELD, MADE, MOST};
 
 /// The system's allocator, counting what the process holds: the one
 /// `GlobalAlloc` the estate's tests of bounded memory install
@@ -45,6 +45,7 @@ mod allocator {
 
     pub(crate) static HELD: AtomicUsize = AtomicUsize::new(0);
     pub(crate) static MOST: AtomicUsize = AtomicUsize::new(0);
+    pub(crate) static MADE: AtomicUsize = AtomicUsize::new(0);
 
     // SAFETY: every call is the system allocator's own, with the layout it
     // was given; the counts only watch.
@@ -52,6 +53,7 @@ mod allocator {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
             let held = HELD.fetch_add(layout.size(), Ordering::Relaxed) + layout.size();
             MOST.fetch_max(held, Ordering::Relaxed);
+            MADE.fetch_add(1, Ordering::Relaxed);
             // SAFETY: as the caller promised the layout.
             unsafe { System.alloc(layout) }
         }

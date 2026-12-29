@@ -2,8 +2,9 @@
 
 use alloc::borrow::Cow;
 use alloc::format;
-use alloc::string::String;
 use alloc::vec::Vec;
+
+use crate::Word;
 
 /// One scalar value of a field — the shape a promoted property and a structured
 /// content field both take. Defined once here so `context` and `contract` share
@@ -16,7 +17,7 @@ pub enum ScalarValue {
     Bool(bool),
     Integer(i64),
     Decimal(f64),
-    Text(String),
+    Text(Word),
     Binary(Vec<u8>),
 }
 

@@ -29,12 +29,20 @@ pub enum Arriving {
     Scheduled,
 }
 
-impl fmt::Display for Arriving {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
+impl Arriving {
+    /// The word it is written in, here and nowhere else.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
             Self::Pushed => "pushed",
             Self::Detected => "detected",
             Self::Scheduled => "scheduled",
-        })
+        }
+    }
+}
+
+impl fmt::Display for Arriving {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.word())
     }
 }

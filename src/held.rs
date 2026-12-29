@@ -19,7 +19,7 @@
 use std::sync::atomic::Ordering;
 
 pub use crate::system::Counted;
-use crate::system::{HELD, MOST};
+use crate::system::{HELD, MADE, MOST};
 
 /// What the process holds now.
 #[must_use]
@@ -31,6 +31,12 @@ pub fn now() -> usize {
 #[must_use]
 pub fn most() -> usize {
     MOST.load(Ordering::Relaxed)
+}
+
+/// How many allocations the process has made. One made larger counts again.
+#[must_use]
+pub fn made() -> usize {
+    MADE.load(Ordering::Relaxed)
 }
 
 /// Start counting the most held again from what is held now.
