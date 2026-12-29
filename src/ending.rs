@@ -9,11 +9,13 @@
 //! stopper joins it with [`Ends::joined_by`], or waits for its end alone
 //! with [`Ending::ended_by`].
 
+use alloc::format;
+use alloc::string::String;
 use alloc::sync::Arc;
 use core::mem::DropGuard;
 use std::io;
 use std::thread::{self, JoinHandle};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::told::joined;
 use crate::wake::Watched;
@@ -122,11 +124,23 @@ impl<T> Ends<T> {
             None
         }
     }
+
+    /// Joined where it ends within `bound` of now, as [`Ends::joined_by`]
+    /// joins it: what a `stop` answers.
+    ///
+    /// # Errors
+    /// Where `what` had not ended by then, left to end alone, or panicked,
+    /// its panic told.
+    pub fn stopped_within(self, bound: Duration, what: &str) -> Result<T, String> {
+        if !self.ending.ended_by(Instant::now() + bound) {
+            return Err(format!("{what} had not ended within its bound"));
+        }
+        joined(self.thread, what).ok_or_else(|| format!("{what} panicked"))
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
 
     use super::*;
 
@@ -146,6 +160,26 @@ mod tests {
             unwinds.joined_by(Instant::now(), "a thread that panics"),
             None
         );
+    }
+
+    #[test]
+    fn a_stop_answers_what_kept_it_from_its_thread_s_end() {
+        let ends = Ends::spawn(thread::Builder::new(), || 3).expect("it should start");
+        assert_eq!(ends.stopped_within(LONG, "a thread"), Ok(3));
+        let ends = Ends::spawn(thread::Builder::new(), || -> u8 { panic!("a defect") })
+            .expect("it should start");
+        assert_eq!(
+            ends.stopped_within(LONG, "it"),
+            Err(String::from("it panicked"))
+        );
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let ends = Ends::spawn(thread::Builder::new(), move || held.recv().is_ok())
+            .expect("it should start");
+        let refused = ends
+            .stopped_within(Duration::ZERO, "it")
+            .expect_err("it runs");
+        assert_eq!(refused, "it had not ended within its bound");
+        release.send(()).expect("it still runs");
     }
 
     #[test]
