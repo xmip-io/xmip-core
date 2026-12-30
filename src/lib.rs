@@ -4,8 +4,8 @@
 
 //! The identity vocabulary lives here rather than in `xmip-core-party` because
 //! the three gates need it and none of them may depend on the Party.
-//! `architecture.toml` gives `xmip-core-identify`, `xmip-core-authenticate` and
-//! `xmip-core-authorize` no dependency on `xmip-core-party`, and it is right:
+//! `architecture.toml` gives `xmip-core-identity`, which holds all three, no
+//! dependency on `xmip-core-party`, and it is right:
 //! authenticating a credential is not the same as knowing whose it is.
 //!
 //! Three accepted decisions meet in it. ADR-0019 makes the Party the identity

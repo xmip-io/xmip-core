@@ -136,7 +136,7 @@ impl Mechanism {
     /// `env!("CARGO_PKG_NAME")` where it is declared.
     ///
     /// Not reachable from TOML, which is the point. A third party adding
-    /// `xmip-<provider>-authenticate-scim` states its own class, layer and
+    /// `xmip-<provider>-identity-scim` states its own class, layer and
     /// assurance because it is the only code that knows them; an operator
     /// deploying it does not get to disagree. Its module is recorded, so a
     /// build that links two modules declaring one name refuses to start,
@@ -169,8 +169,8 @@ impl Mechanism {
     }
 
     /// The word a configuration writes for it: the last segment of the
-    /// repository that implements it, `xmip-core-authenticate-<name>` or
-    /// `xmip-core-identify-<name>`, where one module implements it.
+    /// repository that implements it, `xmip-core-identity-<name>`, where one
+    /// module implements it.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
@@ -317,7 +317,7 @@ mod tests {
 
     #[test]
     fn a_word_finds_the_declaration_under_it_and_a_stranger_none() {
-        let key = declared("xmip-core-authenticate-ssh-key", "ssh-key");
+        let key = declared("xmip-core-identity-ssh-key", "ssh-key");
         let built = Declared::collect([key.clone(), declared("xmip-partner-x-scim", "scim")])
             .expect("collected");
         assert_eq!(built.named("ssh-key"), Some(key.clone()));
@@ -343,26 +343,26 @@ mod tests {
     #[test]
     fn a_name_two_modules_declare_is_refused_naming_both() {
         let clash = Declared::collect([
-            declared("xmip-core-authenticate-bearer", "bearer"),
+            declared("xmip-core-identity-bearer", "bearer"),
             declared("xmip-partner-x-bearer", "bearer"),
         ])
         .expect_err("a clash");
         assert_eq!(
             clash,
-            "the mechanism 'bearer' is declared by both xmip-core-authenticate-bearer and \
+            "the mechanism 'bearer' is declared by both xmip-core-identity-bearer and \
              xmip-partner-x-bearer; a build links one module declaring a name"
         );
         let other = Mechanism::declare(
-            "xmip-core-authenticate-bearer",
+            "xmip-core-identity-bearer",
             "bearer",
             IdentityClass::HighAssurance,
             Layer::Transport,
             Assurance::Authenticates,
         );
-        let twice = Declared::collect([declared("xmip-core-authenticate-bearer", "bearer"), other])
+        let twice = Declared::collect([declared("xmip-core-identity-bearer", "bearer"), other])
             .expect_err("twice, otherwise");
         assert!(
-            twice.contains("declared twice by xmip-core-authenticate-bearer"),
+            twice.contains("declared twice by xmip-core-identity-bearer"),
             "{twice}"
         );
     }

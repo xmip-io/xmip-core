@@ -16,7 +16,7 @@ use super::Mechanism;
 /// The module every stand-in is declared by.
 pub const MODULE: &str = "stand-in";
 
-/// A stand-in for `xmip-core-identify`'s `mutual-tls`.
+/// A stand-in for `xmip-core-identity`'s `mutual-tls`.
 #[must_use]
 pub fn mutual_tls() -> Mechanism {
     Mechanism::declare(
