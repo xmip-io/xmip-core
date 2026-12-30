@@ -31,6 +31,13 @@ pub fn nanos(span: Duration) -> i128 {
     i128::try_from(span.as_nanos()).unwrap_or(i128::MAX)
 }
 
+/// `span` in nanoseconds as a record, a frame or a figure keeps it: the most
+/// a `u64` holds at most, some 584 years.
+#[must_use]
+pub fn nanos_u64(span: Duration) -> u64 {
+    u64::try_from(span.as_nanos()).unwrap_or(u64::MAX)
+}
+
 /// The span from the reading `earlier` to the reading `later` of one clock;
 /// none where `later` is not after it.
 #[must_use]

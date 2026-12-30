@@ -38,6 +38,7 @@ use core::time::Duration;
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::clock::nanos_u64;
 use crate::processor_time::ProcessorTime;
 
 /// One Message's account: when it began, the processor time worked for it
@@ -81,7 +82,9 @@ impl Spent {
     /// `worked`, processor time worked for it on a thread that worked for
     /// many at once, its share of it.
     pub fn add(&self, worked: Duration) {
-        self.0.worked.fetch_add(nanos(worked), Ordering::Relaxed);
+        self.0
+            .worked
+            .fetch_add(nanos_u64(worked), Ordering::Relaxed);
     }
 
     /// This thread working for it until the guard is dropped: what it runs
@@ -107,11 +110,6 @@ impl Spent {
     pub fn disk_sync(&self, beside: Duration) -> Duration {
         Duration::from_nanos(self.0.synced.load(Ordering::Relaxed)) + beside
     }
-}
-
-/// A duration in nanoseconds, the most a `u64` holds at most.
-fn nanos(duration: Duration) -> u64 {
-    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
 }
 
 /// A thread working for a Message's account ([`Spent::entered`]); what it
@@ -215,7 +213,7 @@ pub fn on_sync<T>(sync: impl FnOnce() -> T) -> T {
     spent
         .0
         .synced
-        .fetch_add(nanos(began.elapsed()), Ordering::Relaxed);
+        .fetch_add(nanos_u64(began.elapsed()), Ordering::Relaxed);
     done
 }
 
