@@ -3,8 +3,8 @@
 //! Every Xmip identifier is a **`UUIDv7` held as a `u128`**.
 //!
 //! A UUID is 128 bits, so the newtype and the UUID are the same value in two
-//! shapes. The newtype is what stops a `JourneyId` being passed where a
-//! `MessageId` belongs; the `UUIDv7` is what makes it sort by creation time.
+//! shapes. The newtype is what stops a `XmipJourneyId` being passed where a
+//! `XmipMessageId` belongs; the `UUIDv7` is what makes it sort by creation time.
 //!
 //! v7 leads with a 48-bit Unix millisecond timestamp, so identifiers written in
 //! sequence land in sequence. Against the RocksDB-style store in
@@ -132,9 +132,9 @@ fn parse_uuid(text: &str) -> Result<u128, String> {
     Ok(value)
 }
 
-id_type!(StreamId);
-id_type!(MessageId);
-id_type!(JourneyId);
+id_type!(XmipStreamId);
+id_type!(XmipMessageId);
+id_type!(XmipJourneyId);
 id_type!(SectionId);
 id_type!(ArtifactId);
 id_type!(ExecutionId);
@@ -179,10 +179,10 @@ mod tests {
     #[cfg(feature = "serde")]
     #[test]
     fn an_identifier_round_trips_as_its_canonical_text() {
-        let id = JourneyId::new(0x0198_7cdf_1234_7abc_8def_0123_4567_89ab);
+        let id = XmipJourneyId::new(0x0198_7cdf_1234_7abc_8def_0123_4567_89ab);
 
         let json = serde_json::to_string(&id).expect("serialize");
-        let back: JourneyId = serde_json::from_str(&json).expect("deserialize");
+        let back: XmipJourneyId = serde_json::from_str(&json).expect("deserialize");
 
         assert_eq!(
             json,
@@ -196,7 +196,7 @@ mod tests {
     fn a_bare_hex_string_is_refused() {
         // Unambiguous, and still wrong: two spellings of one identifier would
         // both end up in configuration and neither would be the error.
-        let result = "01987cdf12347abc8def0123456789ab".parse::<MessageId>();
+        let result = "01987cdf12347abc8def0123456789ab".parse::<XmipMessageId>();
 
         assert!(result.is_err(), "got: {result:?}");
     }
@@ -211,22 +211,24 @@ mod tests {
             "00000000-0000-0000-0000-00000000002g",
             "00000000-0000-0000-0000 00000000002a",
         ] {
-            assert!(text.parse::<MessageId>().is_err(), "{text}");
+            assert!(text.parse::<XmipMessageId>().is_err(), "{text}");
         }
         // Upper case is hexadecimal too.
         assert_eq!(
-            "01987CDF-1234-7ABC-8DEF-0123456789AB".parse::<MessageId>(),
-            Ok(MessageId::new(0x0198_7cdf_1234_7abc_8def_0123_4567_89ab))
+            "01987CDF-1234-7ABC-8DEF-0123456789AB".parse::<XmipMessageId>(),
+            Ok(XmipMessageId::new(
+                0x0198_7cdf_1234_7abc_8def_0123_4567_89ab
+            ))
         );
     }
 
     #[test]
     fn identifiers_are_stable_values() {
-        let id = MessageId::new(42);
+        let id = XmipMessageId::new(42);
         assert_eq!(id.value(), 42);
         assert_eq!(id.to_string(), "00000000-0000-0000-0000-00000000002a");
 
-        let every_group = MessageId::new(0x0198_7cdf_1234_7abc_8def_0123_4567_89ab);
+        let every_group = XmipMessageId::new(0x0198_7cdf_1234_7abc_8def_0123_4567_89ab);
         assert_eq!(
             every_group.to_string(),
             "01987cdf-1234-7abc-8def-0123456789ab"
@@ -239,9 +241,9 @@ mod tests {
     fn generated_identifiers_are_uuid_v7_and_sort_by_time() {
         let generator = UuidV7Generator;
 
-        let first = JourneyId::new(generator.next_u128());
+        let first = XmipJourneyId::new(generator.next_u128());
         std::thread::sleep(std::time::Duration::from_millis(2));
-        let second = JourneyId::new(generator.next_u128());
+        let second = XmipJourneyId::new(generator.next_u128());
 
         // Version nibble sits at bits 76..79 — the 13th hex digit.
         let version = (first.value() >> 76) & 0xf;

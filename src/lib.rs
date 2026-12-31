@@ -118,8 +118,8 @@ pub use established::Established;
 #[cfg(feature = "uuid-v7")]
 pub use id::UuidV7Generator;
 pub use id::{
-    ArtifactId, AuditId, ClusterId, EventId, ExecutionId, IdGenerator, JourneyId, MessageId,
-    NodeId, PartyId, SectionId, StreamId,
+    ArtifactId, AuditId, ClusterId, EventId, ExecutionId, IdGenerator, NodeId, PartyId, SectionId,
+    XmipJourneyId, XmipMessageId, XmipStreamId,
 };
 pub use isolation::{IdentityContext, Residency, Resident};
 pub use mechanism::{Assurance, IdentityClass, Layer, Mechanism, Mechanisms};
