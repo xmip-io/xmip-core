@@ -50,6 +50,13 @@ impl Word {
     }
 }
 
+impl Default for Word {
+    /// No characters, which allocates nothing.
+    fn default() -> Self {
+        Self::known("")
+    }
+}
+
 impl Deref for Word {
     type Target = str;
 
