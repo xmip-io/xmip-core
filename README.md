@@ -36,6 +36,9 @@ What it holds, a file for each:
   macros that declare a crate's error in one line (ADR-0037). Beside it
   `Outcomes`, what each stage succeeded and failed at, reported once as a
   set, and the `Severity` and `ExecutionPhase` every audit record carries.
+- **Shared bytes** (`shared_bytes.rs`): `SharedBytes`, the bytes a stream
+  brought, taken over from the `Vec` they were read into and shared by every
+  clone, never copied to be shared and never written to.
 - **What a step keeps** (`kept.rs`, `std`): `kept::Kept`, the working state
   an opened step keeps between Streams, made once and reset, with the
   pieces a Stream is read and written through (`kept/reading.rs`,
