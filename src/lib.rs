@@ -131,4 +131,4 @@ pub use scalar::ScalarValue;
 pub use secret::{SECRET_NAME_LONGEST, Secret, SecretKind, SecretName, Secrets};
 pub use severity::Severity;
 pub use shared_bytes::SharedBytes;
-pub use word::Word;
+pub use word::{Word, listed};

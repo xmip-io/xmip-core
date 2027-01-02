@@ -146,11 +146,33 @@ impl fmt::Debug for Word {
     }
 }
 
+/// `names` as a refusal says what there is: `tcp, http`, or `none`.
+#[must_use]
+pub fn listed<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
+    let mut listed = String::new();
+    for name in names {
+        if !listed.is_empty() {
+            listed.push_str(", ");
+        }
+        listed.push_str(name);
+    }
+    if listed.is_empty() {
+        listed.push_str("none");
+    }
+    listed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use alloc::collections::BTreeMap;
     use alloc::format;
+
+    #[test]
+    fn what_there_is_is_said_in_one_line_and_nothing_as_none() {
+        assert_eq!(listed(["tcp", "http"]), "tcp, http");
+        assert_eq!(listed([]), "none");
+    }
 
     #[test]
     fn a_known_and_a_given_word_of_the_same_text_are_one() {
